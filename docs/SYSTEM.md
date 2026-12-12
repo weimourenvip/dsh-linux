@@ -31,6 +31,7 @@
 | 项 | 值 | 来源 |
 |---|---|---|
 | 文件 | `out/dsh-linux-1.0-amd64-grub.iso` | 构建产物 |
+| 下载 | [Release v1.0.0](https://github.com/weimourenvip/dsh-linux/releases/download/v1.0.0/dsh-linux-1.0-amd64-grub.iso) | GitHub Release 附件（1.13 GiB，低于 2 GiB 上限） |
 | 大小 | **1,208,205,312 字节（1.13 GiB）** | 文件系统实测 |
 | 卷标 | `DSHLINUX` | ISO9660 主卷描述符 |
 | sha256 | `32779b24762ff8d8f5f07fff68307bd2309be924bcafdfd266f931f41946bc8d` | 本地计算 |

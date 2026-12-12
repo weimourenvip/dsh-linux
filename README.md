@@ -62,7 +62,21 @@ sudo apt install -y debootstrap squashfs-tools xorriso grub-pc-bin \
   build-essential git
 ```
 
-### 3.2 构建 ISO
+### 3.2 拿 ISO：下载，或者自己构建
+
+**不想自己构建**（全量 4 小时）就直接下：
+
+```
+https://github.com/weimourenvip/dsh-linux/releases/download/v1.0.0/dsh-linux-1.0-amd64-grub.iso
+```
+
+```bash
+sha256sum dsh-linux-1.0-amd64-grub.iso   # 应为 32779b24762ff8d8…
+```
+
+**要自己构建**：
+
+
 
 ```bash
 git clone https://github.com/weimourenvip/mylinux-base.git

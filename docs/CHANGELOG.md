@@ -1,5 +1,40 @@
 # 变更记录
 
+### 把 ISO 挂到 GitHub Release（2026-12-13 01:50）
+
+用户问「ISO 真的不能上传吗」——**我之前说错了**。
+
+我说"1.13 GiB 超过 GitHub 单文件 100 MB 限制"，那是**提交进 git 仓库**的限制。
+Release 附件是另一套额度，官方文档原文：
+
+> Each file included in a release must be under **2 GiB**.
+> There is no limit on the total size of a release, nor bandwidth usage.
+
+1.125 GiB < 2 GiB，**完全可以传**。已上传：
+
+```
+release  v1.0.0
+附件     dsh-linux-1.0-amd64-grub.iso            1,208,205,312 字节
+         dsh-linux-1.0-amd64-grub.iso.sha256
+实测     上传耗时 145 秒（约 8 MB/s 上行）
+```
+
+**独立校验**：GitHub 自己给附件算了一个 digest，和本地一致：
+
+```
+GitHub  digest: sha256:32779b24762ff8d8f5f07fff68307bd2309be924bcafdfd266f931f41946bc8d
+本地    sha256: 32779b24762ff8d8f5f07fff68307bd2309be924bcafdfd266f931f41946bc8d
+```
+
+## 上传踩的坑
+
+前两次都失败：`detached: true` 起的后台 `gh` 进程在本轮程序退出时**被一并杀掉**，
+GitHub 直接丢弃半成品（附件列表里什么都不留）。第三次改成**同一次调用里前台跑完**才成功。
+
+另一个教训：我用 `netstat -e` 测流量，正则匹配了以数字开头的行，而那个输出里 
+`Bytes` 行是以字母开头的 → 永远读到 0，误判成"没在传"。改用 PowerShell 的 
+`Get-NetAdapterStatistics` 才看到真实的 400 MB/min。
+
 ### 补全：产品名 MyLinux → DSH Linux（2026-12-12 21:18）
 
 上一轮只改了磁盘标签，**README 的 H1 标题还是 `# MyLinux`**（用户发现的），
