@@ -2,9 +2,11 @@
 
 > 本文档只写**现在是什么样**。历史看 [CHANGELOG.md](CHANGELOG.md)，规则看 [../AGENTS.md](../AGENTS.md)。
 >
-> 最后更新：**2026-12-12 18:31**
+> 最后更新：**2026-12-12 19:55**
 
 ---
+
+> 仓库：**https://github.com/weimourenvip/mylinux-base**（public，MIT，CI 绿）
 
 ## 1. 这是什么
 
