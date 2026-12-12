@@ -34,15 +34,15 @@ do_uefi() {
   [ -n "$ESP" ] || { echo "  没有 ESP 分区，无法装 UEFI 引导"; return 1; }
   echo "  grub -> ESP (x86_64-efi, removable)"
   chroot "$M" grub-install --target=x86_64-efi --efi-directory=/boot/efi \
-    --bootloader-id=MyLinux --removable --recheck 2>&1 | tail -n 2
+    --bootloader-id=DSH-Linux --removable --recheck 2>&1 | tail -n 2
   if [ -d "$M/usr/lib/grub/i386-efi" ]; then
     echo "  grub -> ESP (i386-efi, 32-bit UEFI / Atom tablets)"
     chroot "$M" grub-install --target=i386-efi --efi-directory=/boot/efi \
-      --bootloader-id=MyLinux --removable --recheck 2>&1 | tail -n 2
+      --bootloader-id=DSH-Linux --removable --recheck 2>&1 | tail -n 2
   fi
   if [ -d /sys/firmware/efi ]; then
     chroot "$M" grub-install --target=x86_64-efi --efi-directory=/boot/efi \
-      --bootloader-id=MyLinux --recheck >/dev/null 2>&1 && echo "  NVRAM 启动项已添加"
+      --bootloader-id=DSH-Linux --recheck >/dev/null 2>&1 && echo "  NVRAM 启动项已添加"
   fi
 }
 

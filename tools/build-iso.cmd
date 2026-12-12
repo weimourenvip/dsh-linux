@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 >nul
 setlocal
-title MyLinux ISO build
+title DSH Linux ISO build
 set "BASH=C:\Program Files\Git\bin\bash.exe"
 if not exist "%BASH%" (
   echo.

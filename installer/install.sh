@@ -1,5 +1,5 @@
 #!/bin/bash
-# MyLinux base installer
+# DSH Linux base installer
 #   - choose target disk
 #   - custom partition sizes
 #   - separate DATA partition for guest images (survives base upgrade)
@@ -75,12 +75,12 @@ echo ""
 TARGET_DISK="${A_TARGET_DISK:-}"; [ -z "$TARGET_DISK" ] && { printf "    install to which disk (/dev/sdX) [%s]: " "${DISKS[0]}"; read -r TARGET_DISK; TARGET_DISK="${TARGET_DISK:-${DISKS[0]}}"; }
 [ -b "$TARGET_DISK" ] || die "not a block device: $TARGET_DISK"
 
-# 目标盘上已有 MyLinux 底座时：允许重装，但必须二次确认（防止误擦）
+# 目标盘上已有 DSH Linux 底座时：允许重装，但必须二次确认（防止误擦）
 ALREADY_BASE=0
 if sgdisk -p "$TARGET_DISK" 2>/dev/null | grep -qi "$MARKER"; then
   ALREADY_BASE=1
   EXIST_DATA=$(sgdisk -p "$TARGET_DISK" 2>/dev/null | grep -i "${MARKER}-DATA" | awk "{print \$1}")
-  warn "This disk ALREADY CONTAINS a MyLinux base."
+  warn "This disk ALREADY CONTAINS a DSH Linux base."
   [ -n "$EXIST_DATA" ] && info "existing guest data partition: #$EXIST_DATA (${MARKER}-DATA)"
   if [ "${A_FORCE:-0}" = "1" ] || [ "${FORCE_WIPE:-0}" = "1" ]; then
     info "forced overwrite (unattended)"
@@ -362,18 +362,18 @@ install_uefi() {
     || mount --bind /sys/firmware/efi/efivars "$ROOTMNT/sys/firmware/efi/efivars" 2>/dev/null || true
   # --removable 写 EFI/BOOT/BOOTX64.EFI，不依赖 NVRAM 项，固件保底路径必定能找到
   info "grub -> ESP (x86_64-efi, removable fallback)"
-  chroot "$ROOTMNT" bash -c "grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=MyLinux --removable --recheck 2>&1 | tail -n 3" \
+  chroot "$ROOTMNT" bash -c "grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=DSH-Linux --removable --recheck 2>&1 | tail -n 3" \
     && info "UEFI x86_64 bootloader OK" || warn "UEFI x86_64 grub-install failed"
   # 32 位 UEFI（Atom / Bay Trail 平板）：必须另写 BOOTIA32.EFI，否则那类机器起不来
   if chroot "$ROOTMNT" test -d /usr/lib/grub/i386-efi; then
-    chroot "$ROOTMNT" bash -c "grub-install --target=i386-efi --efi-directory=/boot/efi --bootloader-id=MyLinux --removable --recheck 2>&1 | tail -n 3" \
+    chroot "$ROOTMNT" bash -c "grub-install --target=i386-efi --efi-directory=/boot/efi --bootloader-id=DSH-Linux --removable --recheck 2>&1 | tail -n 3" \
       && info "UEFI i386 bootloader OK (BOOTIA32.EFI)" || warn "UEFI i386 grub-install failed"
   else
     warn "grub-efi-ia32-bin 缺失，32 位 UEFI 机器将无法启动"
   fi
   # 若 live 本身是 UEFI 启动，再补一个正规 NVRAM 启动项
   if [ -d /sys/firmware/efi ]; then
-    chroot "$ROOTMNT" bash -c "grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=MyLinux --recheck 2>&1 | tail -n 2" \
+    chroot "$ROOTMNT" bash -c "grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=DSH-Linux --recheck 2>&1 | tail -n 2" \
       && info "NVRAM entry added" || warn "NVRAM entry skipped"
   else
     info "live is legacy-booted: no NVRAM entry (removable path is enough)"

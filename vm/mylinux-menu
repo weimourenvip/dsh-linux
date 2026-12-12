@@ -15,7 +15,7 @@ draw() {
   local IP; IP=$(ip_now)
   clear
   echo "============================================================"
-  echo "  MyLinux base system"
+  echo "  DSH Linux base system"
   if [ -n "$IP" ]; then
     echo "  AI control plane : http://$IP:8080/"
   else

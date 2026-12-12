@@ -1,5 +1,5 @@
 [Unit]
-Description=MyLinux dsh profile init (wire bundled search plugin)
+Description=DSH Linux dsh profile init (wire bundled search plugin)
 Before=dsh-web.service
 After=local-fs.target
 

@@ -30,7 +30,7 @@ mkdir -p "$STAGE" "$(dirname "$REPORT")"
 : > "$REPORT"
 say() { printf "%s\n" "$*" | tee -a "$REPORT"; }
 
-say "=== MyLinux trim started $(date -Is) kernel=$KVER dry=$DRY ==="
+say "=== DSH Linux trim started $(date -Is) kernel=$KVER dry=$DRY ==="
 size_before_mod=$(du -sm /lib/modules | cut -f1)
 size_before_fw=$(du -sm /lib/firmware | cut -f1)
 

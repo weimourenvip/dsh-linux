@@ -1,5 +1,5 @@
 [Unit]
-Description=MyLinux graphical setup (live only)
+Description=DSH Linux graphical setup (live only)
 After=systemd-user-sessions.service NetworkManager.service
 Wants=NetworkManager.service
 Conflicts=getty@tty7.service

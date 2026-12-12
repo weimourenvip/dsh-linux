@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""把 MyLinux 模式人设写进 dsh preset —— 整段重写版（幂等、不会留残渣）。
+"""把 DSH Linux 模式人设写进 dsh preset —— 整段重写版（幂等、不会留残渣）。
 
 用法: dsh-persona-patch.py <BASE> standard=<f> ptc=<f> minimal=<f> cordis=<f> [system=<f>]
 """

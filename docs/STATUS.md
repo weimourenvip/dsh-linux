@@ -1,4 +1,4 @@
-# MyLinux 底座系统 —— 当前状态
+# DSH Linux 底座系统 —— 当前状态
 
 > 本文档只写**现在是什么样**。历史看 [CHANGELOG.md](CHANGELOG.md)，规则看 [../AGENTS.md](../AGENTS.md)。
 >

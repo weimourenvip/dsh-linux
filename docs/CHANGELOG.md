@@ -1,5 +1,32 @@
 # 变更记录
 
+### 补全：产品名 MyLinux → DSH Linux（2026-12-12 21:18）
+
+上一轮只改了磁盘标签，**README 的 H1 标题还是 `# MyLinux`**（用户发现的），
+文档标题、菜单横幅、安装器提示、EFI 启动项名也都没跟上。这次统一。
+
+改了 27 个文件里的产品名，例如：
+
+```
+README.md                # MyLinux          -> # DSH Linux
+docs/{SYSTEM,STATUS}.md  # MyLinux 底座系统  -> # DSH Linux 底座系统
+vm/AGENTS.md             # MyLinux 底座系统 - 可用工具  (会装进 /root/AGENTS.md)
+vm/mylinux-menu          "MyLinux base system" -> "DSH Linux base system"
+installer/install.sh     "already contains a MyLinux base" -> DSH Linux
+EFI 启动项名             --bootloader-id=MyLinux -> --bootloader-id=DSH-Linux
+```
+
+**特意没改的地方**：
+
+| 保留 | 原因 |
+|---|---|
+| `vm/dsh-patch.mjs` / `dsh-notoken.*` / `dsh-identity-patch.mjs` 里的 `/* MyLinux: ... */` 标记 | **功能性幂等键**：补丁靠它判断"是否已打过"，改名会导致重复打补丁或判空 |
+| `docs/OVERNIGHT.md` | 历史归档，引用的是当时的原始报错文本 |
+| `mylinux-*` 命令名、`/var/lib/mylinux` | 见上一条记录 |
+
+注意 `--bootloader-id` 必须用连字符：`DSH-Linux`（不能有空格，grub-install 会报错）。
+已加检查确认没有产生 `--bootloader-id=DSH Linux`。
+
 ### 改名：myLinux → DSH Linux（仓库 dsh-linux + 磁盘标签）2026-12-12 21:10
 
 用户要求把名字统一成 `dsh-linux`，包括 ISO 里的磁盘分区名。

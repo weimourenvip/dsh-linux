@@ -1,7 +1,7 @@
 # DSH Linux —— 文档合集
 
 > 六份说明文档按阅读顺序合成一份。合并版里的相对链接不可点。
-> 生成时间 **2026-12-12 21:10**　版本 ISO `7dee7b97…`（1.13 GiB，卷标 `DSHLINUX`）
+> 生成时间 **2026-12-12 21:18**　版本 ISO `7dee7b97…`（1.13 GiB，卷标 `DSHLINUX`）
 
 | # | 部分 | 原文 |
 |---|---|---|
@@ -856,7 +856,7 @@ MYLINUX_HOST=192.168.0.101 MYLINUX_USER=demo MYLINUX_PASS=demo python restore-bu
 
 ```
 $ python restore-build.py --check
-== MyLinux build-kit ==
+== DSH Linux build-kit ==
   source : mylinux-source-20261205-1040.tar.gz
   ISO    : dsh-linux-1.0-amd64-grub.iso
   target : demo@192.168.0.100
@@ -963,7 +963,7 @@ U 盘启动 → GRUB 菜单选 `Start (headless base)` → 进 live 环境后会
 
 ```
 ===============================================
-  MyLinux base system
+  DSH Linux base system
   IP          : 192.168.1.50
 ===============================================
   1) Start a guest system
@@ -1422,7 +1422,7 @@ bash scripts/lint.sh
 
 | 项 | 值 |
 |---|---|
-| 构建/测试机 | 192.168.0.100（Lenovo 80TA，MyLinux 已装机） |
+| 构建/测试机 | 192.168.0.100（Lenovo 80TA，DSH Linux 已装机） |
 | 账号 | demo / demo，免密 sudo |
 | 项目目录 | /home/demo/linux-base（从本机同步，源码约 1MB） |
 | 工作区 | /var/lib/mylinux/build（数据分区 415G 可用） |

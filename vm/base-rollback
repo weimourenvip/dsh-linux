@@ -9,7 +9,7 @@ echo "快照: $SNAP  ($(du -h "$SNAP" | cut -f1), $(date -r "$SNAP" "+%Y-%m-%d %
 [ "${1:-}" = "--apply" ] || {
   echo ""
   echo "两种回滚方式："
-  echo "  1) 重启后在 GRUB 菜单选 “MyLinux (rollback: snapshot ...)”  —— 不动盘，最安全"
+  echo "  1) 重启后在 GRUB 菜单选 “DSH Linux (rollback: snapshot ...)”  —— 不动盘，最安全"
   echo "  2) 执行 $0 --apply  —— 把快照写回根分区（会覆盖当前系统）"
   exit 0
 }

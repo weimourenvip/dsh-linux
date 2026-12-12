@@ -1,5 +1,5 @@
 [Unit]
-Description=MyLinux first-boot trim (drop modules/firmware for absent hardware)
+Description=DSH Linux first-boot trim (drop modules/firmware for absent hardware)
 Documentation=file:///var/lib/mylinux/trim-report.txt
 ConditionPathExists=!/var/lib/mylinux/.trim-done
 After=local-fs.target

@@ -57,7 +57,7 @@
 
 | 项 | 值 |
 |---|---|
-| 构建/测试机 | 192.168.0.100（Lenovo 80TA，MyLinux 已装机） |
+| 构建/测试机 | 192.168.0.100（Lenovo 80TA，DSH Linux 已装机） |
 | 账号 | demo / demo，免密 sudo |
 | 项目目录 | /home/demo/linux-base（从本机同步，源码约 1MB） |
 | 工作区 | /var/lib/mylinux/build（数据分区 415G 可用） |

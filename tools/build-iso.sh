@@ -47,7 +47,7 @@ log() { printf "%s\n" "$*"; }
 logn() { printf "%s" "$*"; }
 
 # ---------- 连通性 ----------
-log "=== MyLinux ISO build ==="
+log "=== DSH Linux ISO build ==="
 if [ ! -f "$KEY" ]; then
   log "  [X] 缺私钥: $KEY"
   log "      ssh-keygen -t ed25519 -f \"$KEY\" -N \"\""

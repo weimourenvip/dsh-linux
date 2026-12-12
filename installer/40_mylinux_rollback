@@ -9,7 +9,7 @@ KVER=$(ls /boot/vmlinuz-* 2>/dev/null | head -n1 | sed "s|.*vmlinuz-||")
 SIZE=$(du -h "$SNAP" 2>/dev/null | cut -f1)
 WHEN=$(date -r "$SNAP" "+%Y-%m-%d %H:%M" 2>/dev/null || echo unknown)
 cat <<EOF
-menuentry "MyLinux (rollback: snapshot $WHEN, $SIZE)" --class mylinux-rollback {
+menuentry "DSH Linux (rollback: snapshot $WHEN, $SIZE)" --class mylinux-rollback {
     insmod part_gpt
     insmod ext2
     search --no-floppy --fs-uuid --set=root $(findmnt -no UUID /)

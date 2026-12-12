@@ -1,5 +1,5 @@
 #!/bin/bash
-# MyLinux 全量自检（自动区分 live / 已安装系统）
+# DSH Linux 全量自检（自动区分 live / 已安装系统）
 exec 2>&1
 P=0; F=0; W=0
 ok()  { printf "  [PASS] %s\n" "$*"; P=$((P+1)); }

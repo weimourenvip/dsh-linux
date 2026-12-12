@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-MyLinux build-kit: restore the build environment on a freshly reinstalled base
+DSH Linux build-kit: restore the build environment on a freshly reinstalled base
 and produce a new ISO.
 
 Usage (Windows, Git Bash or cmd):
@@ -39,7 +39,7 @@ def main():
     ap.add_argument("--passwd", dest="pw", default=PASS)
     a = ap.parse_args()
 
-    log("== MyLinux build-kit ==")
+    log("== DSH Linux build-kit ==")
     log("  source : %s" % (os.path.basename(SRC_TGZ) if SRC_TGZ else "MISSING"))
     log("  ISO    : %s" % (os.path.basename(ISO) if ISO else "MISSING"))
     log("  target : %s@%s" % (a.user, a.host))

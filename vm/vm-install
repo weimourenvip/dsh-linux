@@ -17,7 +17,7 @@ printf "  select [1]: "; read -r MEDIA_KIND; MEDIA_KIND=${MEDIA_KIND:-1}
 
 if [ "$MEDIA_KIND" = 2 ]; then
   echo "  USB block devices:"
-  echo "  (a disk carrying the MyLinux base is refused)"
+  echo "  (a disk carrying the DSH Linux base is refused)"
   lsblk -dn -o NAME,SIZE,MODEL | sed "s/^/    \/dev\//"
   printf "  device (e.g. /dev/sdb): "; read -r DEV
   [ -b "$DEV" ] || { echo "  not a block device"; exit 1; }

@@ -1,4 +1,4 @@
-# MyLinux 底座系统 —— 系统说明（客观版）
+# DSH Linux 底座系统 —— 系统说明（客观版）
 
 > **文档定位**：本文描述「这套系统实际是什么」，不含规划与愿景。
 > 当前状态看 [STATUS.md](STATUS.md)，改动历史看 [CHANGELOG.md](CHANGELOG.md)，怎么用看 [../README.md](../README.md)。

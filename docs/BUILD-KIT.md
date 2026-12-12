@@ -111,7 +111,7 @@ MYLINUX_HOST=192.168.0.101 MYLINUX_USER=demo MYLINUX_PASS=demo python restore-bu
 
 ```
 $ python restore-build.py --check
-== MyLinux build-kit ==
+== DSH Linux build-kit ==
   source : mylinux-source-20261205-1040.tar.gz
   ISO    : dsh-linux-1.0-amd64-grub.iso
   target : demo@192.168.0.100

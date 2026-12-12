@@ -1,4 +1,4 @@
-# MyLinux
+# DSH Linux
 
 [![lint](https://github.com/weimourenvip/mylinux-base/actions/workflows/lint.yml/badge.svg)](https://github.com/weimourenvip/mylinux-base/actions/workflows/lint.yml)
 
@@ -92,7 +92,7 @@ U 盘启动 → GRUB 菜单选 `Start (headless base)` → 进 live 环境后会
 
 ```
 ===============================================
-  MyLinux base system
+  DSH Linux base system
   IP          : 192.168.1.50
 ===============================================
   1) Start a guest system

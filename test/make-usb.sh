@@ -34,7 +34,7 @@ fill_p1() {
   mkdir -p "$M/boot/grub" "$M/EFI/BOOT" "$M/live"
   cp -f "$KERNEL" "$M/live/vmlinuz"
   cp -f "$INITRD" "$M/live/initrd.img"
-  sed -e "s|@OS_NAME@|MyLinux|g" -e "s|@OS_VERSION@|1.0|g" "$GRUB_CFG" > "$M/boot/grub/grub.cfg"
+  sed -e "s|@OS_NAME@|DSH Linux|g" -e "s|@OS_VERSION@|1.0|g" "$GRUB_CFG" > "$M/boot/grub/grub.cfg"
   cp -f "$M/boot/grub/grub.cfg" "$M/boot/grub/grub-embed.cfg"
   grub-mkstandalone --format=x86_64-efi --output="$M/EFI/BOOT/BOOTX64.EFI" \
     --locales="" --fonts="" --themes="" \

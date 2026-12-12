@@ -76,7 +76,7 @@ if [ "$SNAPSHOT" = 1 ] && [ "$DRY" = 0 ]; then
   fi
 fi
 
-[ -z "$FROM" ] && { say "Snapshot only (no payload given)"; echo "    回滚菜单项已就绪：重启时选 MyLinux (rollback: ...)"; exit 0; }
+[ -z "$FROM" ] && { say "Snapshot only (no payload given)"; echo "    回滚菜单项已就绪：重启时选 DSH Linux (rollback: ...)"; exit 0; }
 
 # ---------- 2) 取载荷 ----------
 say "Upgrade payload"
@@ -104,7 +104,7 @@ case "$PAYLOAD" in
 esac
 [ -n "$SQ" ] && [ -f "$SQ" ] || die "载荷里没有 squashfs"
 mkdir -p "$WORK/new"; mount -o loop,ro "$SQ" "$WORK/new"; MOUNTS+=("$WORK/new")
-[ -f "$WORK/new/usr/lib/os-release" ] || die "这不是 MyLinux 根文件系统"
+[ -f "$WORK/new/usr/lib/os-release" ] || die "这不是 DSH Linux 根文件系统"
 [ -d "$WORK/new/lib/modules" ] || die "载荷缺内核模块"
 . "$WORK/new/usr/lib/os-release"; info "payload: $PRETTY_NAME"
 
@@ -128,5 +128,5 @@ update-grub 2>&1 | tail -n 3 || warn "update-grub failed"
 
 { echo "=== $(date -Is) upgraded from $PAYLOAD ==="; . /etc/os-release; echo "now: $PRETTY_NAME"; } >> "$LOG"
 say "Upgrade complete"
-echo "    回滚: 重启时在 GRUB 选 “MyLinux (rollback: snapshot ...)”"
+echo "    回滚: 重启时在 GRUB 选 “DSH Linux (rollback: snapshot ...)”"
 echo "          或执行 base-rollback --apply 把快照写回根分区"

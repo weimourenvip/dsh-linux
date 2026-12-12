@@ -1,9 +1,9 @@
 @echo off
 chcp 65001 >nul
-title MyLinux build-kit
+title DSH Linux build-kit
 cd /d "%~dp0"
 echo.
-echo   MyLinux build-kit -- restore build environment on a freshly installed base
+echo   DSH Linux build-kit -- restore build environment on a freshly installed base
 echo.
 echo   1) incremental rebuild (3-4 min, uses the ISO in this folder)
 echo   2) full build (4-6 hours, needs kernel sources)
