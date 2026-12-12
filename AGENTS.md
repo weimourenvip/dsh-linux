@@ -170,6 +170,7 @@ sudo apt install -y debootstrap squashfs-tools xorriso grub-pc-bin grub-efi-amd6
 | 42 | （当前未装插件，留作参考）avatar-plus / persona-kit 的接口只认 loopback，局域网访问 403（persona-kit 还拒 `x-forwarded-for`，反向代理无效） → 跑 `scripts/patch-plugin-lan.py` 放宽到私有网段；插件升级后要重跑 | UI「读取失败」、头像不显示 |
 | 43 | dsh 的 `workspaceRoot = process.cwd()`；`dsh-agent-instructions` 的 project 链根由 cwd 决定（找不到 `.git` 就取 cwd）。**cwd 是 `/` 时会把 `/AGENTS.md` 和 `$DSH_HOME/AGENTS.md` 各注入一份** | 身份卡重复注入，浪费上下文 |
 | 44 | trim 判断厂商目录是否在用**必须递归**（`find "$d" -name "*.ko*"`）；`wireless/` 整棵树**永不删** | 现代内核 .ko 在 `vendor/子目录/` 里，非递归 glob 扫不到 → 判"空"→ 整目录移走。真机事故：iwlwifi 从磁盘消失，当次能用（在内存），**重启后彻底没网**，只能从 ISO 捞回或重装 |
+| 45 | 秘密扫描必须扫**目录名**再扫内容；`.gitignore` 必须有 `.ssh/` `*.key` `*.pem`。提交前用 `git grep -l "PRIVATE KEY" HEAD` 复核 | 首版漏了 `.ssh/`，私钥进了索引，靠 `--amend` 才没推上去 |
 
 ---
 
@@ -242,6 +243,6 @@ sudo apt install -y debootstrap squashfs-tools xorriso grub-pc-bin grub-efi-amd6
 1. **人设语气在真机上多轮观察** —— 现在的配额是「两条里一条喵、动作括号可连续两条」，看会不会过
 2. **真机 UEFI 启动验证** —— 目前只在 QEMU/OVMF 验过
 3. **表现层插件已全部卸载**（avatar-plus / meme / persona-kit / 桌宠），表情包图库已删；人设里的表现层段落同步移除。重装参考 CHANGELOG 2026-12-05 的几条记录
-4. **开源前**：README 完善、`git init`、从零复现验证
+4. **开源**：仓库已建 `github.com/weijiaman/mylinux-base`（private，MIT）；**待办**：README 打磨、从零复现验证、决定是否转 public
 
 **不要**在没有实测数据的情况下重构架构。

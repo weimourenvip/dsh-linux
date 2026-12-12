@@ -1,5 +1,58 @@
 # 变更记录
 
+### 开源：建 GitHub 仓库（2026-12-12 18:50）
+
+**https://github.com/weijiaman/mylinux-base**（private，可随时转 public）
+
+| 项 | 值 |
+|---|---|
+| 分支 | `main` |
+| 提交 | `2cb0344` Initial commit　`9af73a7` LICENSE 署名 |
+| 文件 | 263 个，2.17 MB（`.git` 0.97 MB） |
+| tag | `v1.0.0` |
+| Release | v1.0.0（含 ISO sha256、重建命令、已知限制） |
+| topics | linux debian livecd squashfs kvm qemu ai-agent deepseek headless bootable-usb grub |
+| LICENSE | MIT，署名 weijiaman |
+
+## 发布前的处置
+
+**① `.gitignore`**：排除 `out/`、`*.iso`、`build-kit/*.iso`、`source-snapshot/`、`*.tgz`、
+`.tmp/`、`node_modules/`、`*.qcow2`、`.ssh/`、`*.key`、`*.pem`、`installer/install.conf`。
+
+**② `.gitattributes`**：`* text=auto eol=lf`；`*.sh`/`*.py` 强制 LF（bash 必需），
+`*.cmd`/`*.bat` CRLF；ISO / 图片标 binary。
+
+**③ 脱敏**：文档里的 API 中转地址 `43.248.0.18:20931` → `YOUR_RELAY_HOST`
+（`docs/SYSTEM.md`、`docs/ALL-IN-ONE.md`）。推远程前用 `git grep` 复查过，无残留。
+
+**④ 抓到一次私钥外泄（已阻止）**
+
+第一版 `.gitignore` 漏写 `.ssh/`，`git add -A` 把 `.ssh/mylinux_ed25519`（7 行 OpenSSH 私钥）
+加进了索引。处理：
+
+```bash
+git rm -r --cached .ssh
+# .gitignore 补 .ssh/
+git commit --amend
+```
+
+验证 HEAD 里：`.ssh` 0 个文件、`PRIVATE KEY` 无、`43.248.` 无、疑似 token 无。
+**教训：秘密扫描要扫目录名，不能只扫文件内容**——我第一版扫描把 `.ssh/` 整个跳过了。
+
+## 第三方代码
+
+`vendor/` 里两个 dsh 插件都是 **MIT** 且自带 LICENSE 文件，可随仓库分发：
+
+| 包 | 版本 | 许可 |
+|---|---|---|
+| dsh-free-search | 0.9.95 | MIT |
+| dsh-compaction-vcc | 0.7.4 | MIT（TsFreddie 原作，Tingfeng 维护 fork） |
+
+## 认证方式
+
+用 `gh auth login`（浏览器设备码），token 存在 Windows 凭据管理器（keyring）。
+全程没有把 token 落到仓库或对话里。
+
 ### 修 trim 误删无线驱动（真机断网事故）2026-12-12 18:31
 
 **现象**：底座重启后彻底无网，`IP: none`，菜单提示 network not ready。
