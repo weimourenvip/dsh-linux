@@ -243,6 +243,6 @@ sudo apt install -y debootstrap squashfs-tools xorriso grub-pc-bin grub-efi-amd6
 1. **人设语气在真机上多轮观察** —— 现在的配额是「两条里一条喵、动作括号可连续两条」，看会不会过
 2. **真机 UEFI 启动验证** —— 目前只在 QEMU/OVMF 验过
 3. **表现层插件已全部卸载**（avatar-plus / meme / persona-kit / 桌宠），表情包图库已删；人设里的表现层段落同步移除。重装参考 CHANGELOG 2026-12-05 的几条记录
-4. **开源**：仓库已建 `github.com/weijiaman/mylinux-base`（private，MIT）；**待办**：README 打磨、从零复现验证、决定是否转 public
+4. **开源**：仓库已建 `github.com/weimourenvip/mylinux-base`（private，MIT）；**待办**：README 打磨、从零复现验证、决定是否转 public
 
 **不要**在没有实测数据的情况下重构架构。

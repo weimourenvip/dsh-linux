@@ -2,7 +2,8 @@
 
 ### 开源：建 GitHub 仓库（2026-12-12 18:50）
 
-**https://github.com/weijiaman/mylinux-base**（private，可随时转 public）
+**https://github.com/weimourenvip/mylinux-base**（private，可随时转 public）
+> 注：创建时账号名为 `weijiaman`，2026-12-12 改为 `weimourenvip`，旧地址仍重定向。
 
 | 项 | 值 |
 |---|---|
@@ -12,7 +13,7 @@
 | tag | `v1.0.0` |
 | Release | v1.0.0（含 ISO sha256、重建命令、已知限制） |
 | topics | linux debian livecd squashfs kvm qemu ai-agent deepseek headless bootable-usb grub |
-| LICENSE | MIT，署名 weijiaman |
+| LICENSE | MIT，署名 weimourenvip |
 
 ## 发布前的处置
 
