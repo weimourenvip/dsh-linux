@@ -33,6 +33,9 @@ installer/install.conf
 /Python/
 /pymanager/
 
+# ── Windows 保留名（ssh -o UserKnownHostsFile=NUL 会在 cwd 造一个）──
+/NUL
+
 # ── 编辑器 / 系统 ─────────────────────────────────────────
 .vscode/
 .idea/

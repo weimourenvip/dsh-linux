@@ -1,5 +1,42 @@
 # 变更记录
 
+### 给远程设备配 SSH 密钥（2026-12-12 19:58）
+
+用户要让别的设备登录底座做事，生成一对专用密钥并部署。
+
+| 项 | 值 |
+|---|---|
+| 类型 | ed25519 |
+| 指纹 | `SHA256:6ljlMWN6oioaQC4bFsiFN/wHVSe8CyCpQK75siIs4Sk` |
+| 注释 | `mylinux-remote-20261212` |
+| 口令 | **无**（方便手机/看板机直连；文件泄露即等于密码泄露） |
+| 私钥位置 | `/home/demo/.ssh/mylinux_remote`（600）+ 桌面副本 `mylinux-ssh/` |
+| 已授权 | `/home/demo/.ssh/authorized_keys`、`/root/.ssh/authorized_keys` |
+
+sshd 现状（`sshd -T` 实测）：
+
+```
+port 22                              allowtcpforwarding yes
+permitrootlogin without-password     pubkeyauthentication yes
+passwordauthentication yes           authorizedkeysfile .ssh/authorized_keys
+```
+
+验证（从 Windows 用下载的私钥连）：
+
+```
+demo@192.168.0.103 → LOGIN OK as demo on mylinux kernel 7.3.6
+root@192.168.0.103 → ROOT OK root mylinux
+```
+
+撤销方法（写进桌面 README）：
+
+```bash
+sed -i "/mylinux-remote/d" ~/.ssh/authorized_keys
+sudo sed -i "/mylinux-remote/d" /root/.ssh/authorized_keys
+```
+
+> 密钥内容**不进仓库**，这里只留指纹。桌面目录 `C:\Users\weimou\Desktop\mylinux-ssh\` 里有私钥、公钥和说明。
+
 ### 开源收尾：CI + README 重写（2026-12-12 19:50）
 
 ## ① CI：只做静态检查
