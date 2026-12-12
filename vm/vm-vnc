@@ -1,0 +1,15 @@
+#!/bin/bash
+# vm-vnc [名字] —— 显示客户机桌面的两种连法
+. /usr/local/lib/mylinux/vm-lib.sh
+if [ -n "${1:-}" ]; then
+  vm_vnc_info "$1"
+  exit $?
+fi
+echo "正在运行的客户机："
+found=0
+for f in "$VM_DIR"/*.qcow2; do
+  [ -e "$f" ] || continue
+  n=$(basename "$f" .qcow2)
+  if vm_running "$n"; then found=1; vm_vnc_info "$n"; fi
+done
+[ "$found" -eq 0 ] && echo "  （没有运行中的客户机）"

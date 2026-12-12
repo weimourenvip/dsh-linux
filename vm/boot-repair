@@ -1,0 +1,75 @@
+#!/bin/bash
+# boot-repair: 给已安装的底座补装或切换引导方式
+#   用法: boot-repair [both|uefi|bios]   默认读取 /etc/mylinux/boot-mode
+set -u
+[ "$(id -u)" -eq 0 ] || exec sudo "$0" "$@"
+MODE="${1:-}"
+M=/mnt/boot-repair
+
+echo "=== 查找已安装的底座（LABEL=MYLINUX-BASE）==="
+BASE=$(blkid -L MYLINUX-BASE 2>/dev/null)
+ESP=$(blkid -L MYLINUX-EFI 2>/dev/null)
+[ -n "$BASE" ] || { echo "找不到 MYLINUX-BASE 分区"; exit 1; }
+echo "  base: $BASE"
+echo "  esp : ${ESP:-无}"
+
+for m in $(mount | grep -oE "^/dev/[^ ]+ on /mnt/boot-repair[^ ]*" | awk "{print \$3}"); do umount -R "$m" 2>/dev/null; done
+mkdir -p "$M"
+mount "$BASE" "$M" || exit 1
+[ -n "$ESP" ] && { mkdir -p "$M/boot/efi"; mount "$ESP" "$M/boot/efi"; }
+for d in dev proc sys; do mount --bind /$d "$M/$d" 2>/dev/null; done
+
+[ -z "$MODE" ] && MODE=$(cat "$M/etc/mylinux/boot-mode" 2>/dev/null || echo both)
+echo "=== 引导模式: $MODE ==="
+
+do_bios() {
+  local disk
+  disk=$(lsblk -no pkname "$BASE" | head -n1)
+  [ -n "$disk" ] || { echo "  找不到父磁盘"; return 1; }
+  echo "  grub -> /dev/$disk (i386-pc)"
+  chroot "$M" grub-install --target=i386-pc --recheck "/dev/$disk" 2>&1 | tail -n 2
+}
+
+do_uefi() {
+  [ -n "$ESP" ] || { echo "  没有 ESP 分区，无法装 UEFI 引导"; return 1; }
+  echo "  grub -> ESP (x86_64-efi, removable)"
+  chroot "$M" grub-install --target=x86_64-efi --efi-directory=/boot/efi \
+    --bootloader-id=MyLinux --removable --recheck 2>&1 | tail -n 2
+  if [ -d "$M/usr/lib/grub/i386-efi" ]; then
+    echo "  grub -> ESP (i386-efi, 32-bit UEFI / Atom tablets)"
+    chroot "$M" grub-install --target=i386-efi --efi-directory=/boot/efi \
+      --bootloader-id=MyLinux --removable --recheck 2>&1 | tail -n 2
+  fi
+  if [ -d /sys/firmware/efi ]; then
+    chroot "$M" grub-install --target=x86_64-efi --efi-directory=/boot/efi \
+      --bootloader-id=MyLinux --recheck >/dev/null 2>&1 && echo "  NVRAM 启动项已添加"
+  fi
+}
+
+case "$MODE" in
+  bios) do_bios ;;
+  uefi) do_uefi ;;
+  *)    do_bios; do_uefi ;;
+esac
+
+chroot "$M" update-grub 2>&1 | tail -n 3
+echo "$MODE" > "$M/etc/mylinux/boot-mode"
+
+echo "=== 检查结果 ==="
+K=$(find "$M/boot" -maxdepth 1 -name "vmlinuz-*" 2>/dev/null | head -n1)
+if [ -n "$K" ]; then echo "  内核: $(basename "$K")"; else echo "  [!] 没找到内核"; fi
+I=$(find "$M/boot" -maxdepth 1 -name "initrd.img-*" 2>/dev/null | head -n1)
+if [ -n "$I" ]; then echo "  initrd: $(basename "$I") ($(du -h "$I" | cut -f1))"; else echo "  [!] 没找到 initrd"; fi
+[ -n "$ESP" ] && { echo -n "  ESP 引导文件: "; ls "$M/boot/efi/EFI/BOOT/" 2>/dev/null | tr "\n" " "; echo; }
+DISK=$(lsblk -no pkname "$BASE" | head -n1)
+if [ -n "$DISK" ]; then
+  if dd if="/dev/$DISK" bs=512 count=1 2>/dev/null | strings | grep -q GRUB; then
+    echo "  MBR(/dev/$DISK): GRUB 存在"
+  else
+    echo "  MBR(/dev/$DISK): 无 GRUB（仅 UEFI 模式时正常）"
+  fi
+fi
+
+for d in sys proc dev; do umount "$M/$d" 2>/dev/null; done
+umount "$M/boot/efi" 2>/dev/null; umount "$M" 2>/dev/null
+echo "=== 完成，重启生效 ==="

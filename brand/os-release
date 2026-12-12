@@ -1,0 +1,10 @@
+PRETTY_NAME="@OS_PRETTY@"
+NAME="@OS_NAME@"
+VERSION_ID="@OS_VERSION@"
+VERSION="@OS_VERSION@ (@OS_CODENAME@)"
+VERSION_CODENAME=@OS_CODENAME@
+ID=@OS_ID@
+ID_LIKE=debian
+HOME_URL="https://example.com/"
+SUPPORT_URL="https://example.com/"
+BUG_REPORT_URL="https://example.com/"

@@ -1,0 +1,31 @@
+#!/bin/bash
+# dsh 直接绑局域网 IP:8080（无 nginx 代理层，以 root 运行 —— 用户明确要求）
+#   为什么不用 nginx：token 校验已被补丁关闭，代理层只会引入 303/401 循环
+set -u
+PORT="${DSH_PORT:-8080}"
+RUN=/run/dsh-web
+mkdir -p "$RUN"
+export DSH_HOME=/var/lib/dsh/.dsh
+
+IP=""
+for i in $(seq 1 30); do
+  IP=$(ip -4 -o addr show scope global 2>/dev/null | awk "{print \$4}" | cut -d/ -f1 | grep -v "^127\\." | head -n1)
+  [ -n "$IP" ] && break
+  sleep 2
+done
+[ -z "$IP" ] && { echo "no LAN IP, cannot bind" > /dev/console; exit 1; }
+echo "$IP" > "$RUN/ip"
+
+# 控制台横幅：只在没有 mylinux-menu 占着 tty1 时才打。
+# 菜单顶部本来就有同一行 URL，两个都写会互相覆盖、出现“乱码”。
+if pgrep -f "/usr/local/bin/mylinux-menu" >/dev/null 2>&1; then
+  echo "DSH AI control plane: http://$IP:$PORT/?token=mylinux" >&2
+else
+  { echo ""; echo "  ===== DSH AI control plane ====="; echo "  open: http://$IP:$PORT/?token=mylinux";
+    echo "  (any token works: token check is patched off)"; echo "  ==============================="; echo ""; } > /dev/console 2>/dev/null
+fi
+
+exec /opt/dsh/bin/dsh --profile web --no-open \
+  --host "$IP" --port "$PORT" \
+  --public-url "http://$IP:$PORT/" \
+  --trusted-host "$IP:$PORT" "$IP" "localhost:$PORT" localhost

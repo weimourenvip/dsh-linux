@@ -1,0 +1,12 @@
+[Unit]
+Description=MyLinux dsh profile init (wire bundled search plugin)
+Before=dsh-web.service
+After=local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/mylinux-dsh-profile-init
+
+[Install]
+WantedBy=multi-user.target

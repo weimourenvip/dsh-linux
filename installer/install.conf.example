@@ -1,0 +1,24 @@
+# 无人值守安装配置模板
+#   cp install.conf.example install.conf && nano install.conf
+#   sudo bash installer/install.sh --config install.conf --unattended
+
+# 目标磁盘（整块盘，全部会被擦除）
+TARGET_DISK=/dev/sda
+
+# 系统标识
+NEW_HOSTNAME=mylinux
+NEW_USER=user
+USER_PASSWORD=CHANGE_ME
+ROOT_PASSWORD=CHANGE_ME_ROOT
+
+# 本地化
+TZ=Asia/Shanghai
+LOC=zh_CN.UTF-8
+KEYB=us
+
+# 分区策略
+SWAP_SIZE=4G          # none = 不建 swap
+BOOTMODE=auto         # auto | efi | bios
+
+# 最小磁盘（GB）
+MIN_DISK_GB=8

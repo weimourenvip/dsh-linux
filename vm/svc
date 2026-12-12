@@ -1,0 +1,12 @@
+#!/bin/bash
+# 服务管理（systemctl 封装，禁危险操作）
+case "${1:-list}" in
+  list) systemctl list-units --type=service --state=running --no-pager --no-legend | awk "{print \$1}" ;;
+  status) systemctl status "${2:?unit}" --no-pager | head -n 15 ;;
+  start|stop|restart|reload)
+    u="${2:?unit}"
+    case "$u" in dsh-web|nginx|NetworkManager|ssh) ;; *) echo "protected unit: $u"; exit 3 ;; esac
+    systemctl "$1" "$u" && systemctl is-active "$u" ;;
+  logs) journalctl -u "${2:?unit}" -n "${3:-30}" --no-pager ;;
+  *) echo "usage: svc list|status <unit>|start|stop|restart <unit>|logs <unit> [n]" ;;
+esac

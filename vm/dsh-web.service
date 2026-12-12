@@ -1,0 +1,17 @@
+[Unit]
+Description=DSH Web (loopback bind, public url http://<ip>:8080/)
+After=network.target
+
+[Service]
+Type=simple
+User=root
+Environment=DSH_HOME=/var/lib/dsh/.dsh
+Environment=NODE_ENV=production
+ExecStart=/usr/local/bin/dsh-web-run
+Restart=on-failure
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

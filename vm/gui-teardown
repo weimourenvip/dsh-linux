@@ -1,0 +1,22 @@
+#!/bin/bash
+# 卸载图形界面（向导专用），把系统恢复成无头底座
+set -u
+[ "$(id -u)" -eq 0 ] || exec sudo "$0" "$@"
+REBOOT=0
+[ "${1:-}" = "--reboot" ] && REBOOT=1
+
+LIST=/etc/mylinux/gui-packages.list
+if [ -f "$LIST" ]; then
+  PKGS=$(tr "\n" " " < "$LIST")
+  echo "purging: $PKGS"
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get purge -y $PKGS >/dev/null 2>&1 || true
+  apt-get autoremove -y >/dev/null 2>&1 || true
+fi
+systemctl disable mylinux-setup.service 2>/dev/null || true
+rm -f /etc/systemd/system/mylinux-setup.service
+rm -rf /opt/mylinux-setup /usr/local/bin/setup-wizard /usr/local/bin/gui-setup 2>/dev/null || true
+rm -f "$LIST"
+systemctl set-default multi-user.target 2>/dev/null || true
+echo "GUI removed. package count: $(dpkg -l | grep -c "^ii")"
+[ "$REBOOT" -eq 1 ] && { echo "rebooting in 3s ..."; sleep 3; systemctl reboot; }

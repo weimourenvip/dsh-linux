@@ -1,0 +1,32 @@
+#!/bin/bash
+# vm-start <名字> [--vnc | --vnc-auth]
+#
+#   不带参数       后台静默运行（无显示，默认）
+#   --vnc          开远程桌面，**默认无密码**：
+#                    浏览器 http://<本机IP>:6080/vnc.html
+#                    VNC 客户端直连 <本机IP>:5900
+#   --vnc-auth     开远程桌面并要求密码：
+#                    VNC 只绑回环，浏览器需登录，VNC 客户端走 SSH 隧道
+set -uo pipefail
+. /usr/local/lib/mylinux/vm-lib.sh
+# 参数校验：拒绝选项样式和非法字符
+# 踩过的坑：模型传了 `vm-start --help`，把 "--help" 当成客户机名，
+# 创建出一个 --help.qcow2 并起了 qemu，看着像挂死。
+case "${1:-}" in
+  ""|-*|--*)
+    echo "usage: vm-start <name> [--vnc|--vnc-auth]"
+    echo "  name: letters, digits, . _ - (must not start with -)"
+    exit 2 ;;
+esac
+name="$1"
+rest="$rest"
+case "$name" in
+  *[!A-Za-z0-9._-]*) echo "invalid guest name: $name"; exit 2 ;;
+esac
+case "$rest" in
+  ""|--vnc|--vnc-auth) ;;
+  *) echo "invalid option: $rest (only --vnc / --vnc-auth)"; exit 2 ;;
+esac
+shift || true
+vm_exists "$name" || { echo "guest $name not found in $VM_DIR"; exit 1; }
+vm_boot "$name" "$@"

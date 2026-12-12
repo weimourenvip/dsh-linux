@@ -1,0 +1,61 @@
+#!/bin/bash
+# nginx 反代：固定注入 ?token=mylinux（dsh 侧已跳过 token 校验）
+#   不再需要解析 dsh 打印的 URL，也不再有重定向循环
+set -u
+PORT=3080; WEBPORT=8080; FIXED_TOKEN=mylinux
+
+AUTH=""
+if [ -r /etc/mylinux/dsh-proxy.conf ]; then
+  . /etc/mylinux/dsh-proxy.conf
+  if [ -n "${DSH_BASIC_USER:-}" ] && [ -n "${DSH_BASIC_PASS:-}" ]; then
+    printf "%s:%s\n" "$DSH_BASIC_USER" "$(printf %s "$DSH_BASIC_PASS" | openssl passwd -6 -stdin)" > /etc/nginx/.dsh-htpasswd
+    chmod 640 /etc/nginx/.dsh-htpasswd
+    AUTH="auth_basic \"DSH\"; auth_basic_user_file /etc/nginx/.dsh-htpasswd;"
+  fi
+fi
+
+NEW=/tmp/dsh-site.new
+cat > $NEW <<NGX
+server {
+    listen $WEBPORT default_server;
+    listen [::]:$WEBPORT default_server;
+    server_name _;
+    client_max_body_size 200m;
+
+    location = / {
+        $AUTH
+        proxy_pass http://127.0.0.1:$PORT/?token=$FIXED_TOKEN;
+        proxy_http_version 1.1;
+        proxy_set_header Host 127.0.0.1:$PORT;
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_read_timeout 3600s;
+        proxy_buffering off;
+    }
+
+    location / {
+        $AUTH
+        proxy_pass http://127.0.0.1:$PORT;
+        proxy_http_version 1.1;
+        proxy_set_header Host 127.0.0.1:$PORT;
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_read_timeout 3600s;
+        proxy_buffering off;
+    }
+}
+NGX
+
+if cmp -s "$NEW" /etc/nginx/sites-available/dsh-web; then
+  rm -f "$NEW"; echo "nginx: unchanged"
+else
+  mv "$NEW" /etc/nginx/sites-available/dsh-web
+  ln -sf /etc/nginx/sites-available/dsh-web /etc/nginx/sites-enabled/dsh-web
+  rm -f /etc/nginx/sites-enabled/default
+  nginx -t >/dev/null 2>&1 && { systemctl reload nginx 2>/dev/null || systemctl start nginx 2>/dev/null; echo "nginx: reloaded"; } \
+    || { echo "nginx: config FAILED"; nginx -t 2>&1 | tail -n 3 > /dev/console; }
+fi
+
+IP=$(ip -4 -o addr show scope global 2>/dev/null | awk "{print \$4}" | cut -d/ -f1 | grep -v "^127\\." | head -n1)
+{ echo ""; echo "  ===== DSH AI control plane ====="; echo "  open: http://${IP:-<this-ip>}:$WEBPORT/"; echo "  ==============================="; echo ""; } > /dev/console 2>/dev/null

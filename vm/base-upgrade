@@ -1,0 +1,132 @@
+#!/bin/bash
+# 底座升级 / 远程刷机：替换根分区内容，保留客户机数据
+#   base-upgrade --from <squashfs|iso|url> [--no-snapshot] [--dry-run] [--force]
+# 默认会先把当前系统打成 squashfs 快照（回滚用），再替换根
+set -euo pipefail
+[ "$(id -u)" -eq 0 ] || exec sudo "$0" "$@"
+
+DATA_DIR=/var/lib/mylinux
+UP_DIR=$DATA_DIR/upgrade
+SNAP=$DATA_DIR/mylinux-prev.squashfs
+INITRD=/boot/initrd-squashfs.img
+LOG=/var/log/mylinux-upgrade.log
+
+say() { printf "\n==> %s\n" "$*"; }
+info() { printf "    %s\n" "$*"; }
+warn() { printf "    [WARN] %s\n" "$*"; }
+die() { printf "\n!!! %s\n" "$*" >&2; exit 1; }
+
+FROM=""; DRY=0; SNAPSHOT=1; FORCE=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --from) FROM="${2:-}"; shift 2 ;;
+    --dry-run) DRY=1; shift ;;
+    --no-snapshot) SNAPSHOT=0; shift ;;
+    --snapshot-only) SNAPSHOT=1; FROM=""; shift ;;
+    --force) FORCE=1; shift ;;
+    -h|--help) sed -n "2,4p" "$0"; exit 0 ;;
+    *) die "unknown arg $1" ;;
+  esac
+done
+
+say "Current base"
+. /etc/os-release 2>/dev/null || true
+echo "    $PRETTY_NAME   kernel $(uname -r)"
+echo "    data dir: $DATA_DIR ($(df -h "$DATA_DIR" 2>/dev/null | tail -n1 | awk "{print \$4 \" free\"}"))"
+
+DATA_SRC=$(df -P "$DATA_DIR" 2>/dev/null | tail -n1 | awk "{print \$1}")
+ROOT_SRC=$(df -P / | tail -n1 | awk "{print \$1}")
+if [ "$DATA_SRC" = "$ROOT_SRC" ] && [ "$FORCE" -ne 1 ]; then
+  die "客户机数据与底座在同一文件系统，升级会连带删除。请用 --force 或先分区分开。"
+fi
+
+# ---------- 1) 快照 ----------
+if [ "$SNAPSHOT" = 1 ]; then
+  say "Snapshotting current root for rollback"
+  command -v mksquashfs >/dev/null || die "缺 mksquashfs（apt install squashfs-tools）"
+  FREE_MB=$(df -Pm "$DATA_DIR" | tail -n1 | awk "{print \$4}")
+  NEED_MB=$(du -sm --exclude=/proc --exclude=/sys --exclude=/dev --exclude=/run --exclude=/tmp --exclude=/var/lib/mylinux / 2>/dev/null | tail -n1 | cut -f1)
+  info "root ~${NEED_MB}M, data free ${FREE_MB}M"
+  [ "$FREE_MB" -gt $(( NEED_MB * 2 / 3 )) ] || warn "数据分区空间可能不够放快照"
+  if [ "$DRY" = 1 ]; then
+    info "dry-run: would create $SNAP"
+  else
+    info "creating $SNAP ..."
+    rm -f "$SNAP"
+    mksquashfs / "$SNAP" -comp zstd -noappend -no-progress -processors 2 -no-xattrs \
+      -e proc -e sys -e dev -e run -e tmp -e mnt -e media -e var/lib/mylinux -e boot/efi \
+      >/dev/null 2>&1 || die "mksquashfs 失败"
+    info "snapshot: $(du -h "$SNAP" | cut -f1)"
+    # 回滚用的 initramfs
+    if [ ! -f "$INITRD" ] || [ "$INITRD" -ot "$SNAP" ]; then
+      info "building squashfs-boot initramfs ..."
+      /usr/local/bin/mylinux-squashfs-initrd | sed "s/^/      /" || warn "initramfs 构建失败，回滚项可能不可用"
+    fi
+  fi
+fi
+
+# 快照建好后要重新生成 grub 配置，回滚菜单项才会出现
+if [ "$SNAPSHOT" = 1 ] && [ "$DRY" = 0 ]; then
+  say "Refreshing boot menu (rollback entry)"
+  update-grub 2>&1 | tail -n 3 | sed "s/^/    /" || warn "update-grub failed"
+  if grep -q "rollback: snapshot" /boot/grub/grub.cfg 2>/dev/null; then
+    info "rollback entry present in grub.cfg"
+  else
+    warn "rollback entry NOT found in grub.cfg (check /etc/grub.d/40_mylinux_rollback)"
+  fi
+fi
+
+[ -z "$FROM" ] && { say "Snapshot only (no payload given)"; echo "    回滚菜单项已就绪：重启时选 MyLinux (rollback: ...)"; exit 0; }
+
+# ---------- 2) 取载荷 ----------
+say "Upgrade payload"
+WORK=$(mktemp -d /tmp/baseup.XXXXXX)
+MOUNTS=()
+cleanup() { for m in "${MOUNTS[@]:-}"; do mountpoint -q "$m" && umount "$m" || true; done; rm -rf "$WORK"; }
+trap cleanup EXIT
+
+case "$FROM" in
+  http://*|https://*)
+    info "downloading ..."
+    curl -fL --progress-bar -o "$WORK/payload" "$FROM" || die "download failed"
+    PAYLOAD="$WORK/payload" ;;
+  *) PAYLOAD="$FROM" ;;
+esac
+[ -f "$PAYLOAD" ] || die "not found: $PAYLOAD"
+info "sha256: $(sha256sum "$PAYLOAD" | cut -d" " -f1)"
+
+SQ=""
+case "$PAYLOAD" in
+  *.squashfs) SQ="$PAYLOAD" ;;
+  *.iso)
+    mkdir -p "$WORK/iso"; mount -o loop,ro "$PAYLOAD" "$WORK/iso"; MOUNTS+=("$WORK/iso")
+    SQ=$(find "$WORK/iso" -maxdepth 3 -name "*.squashfs" | head -n1) ;;
+esac
+[ -n "$SQ" ] && [ -f "$SQ" ] || die "载荷里没有 squashfs"
+mkdir -p "$WORK/new"; mount -o loop,ro "$SQ" "$WORK/new"; MOUNTS+=("$WORK/new")
+[ -f "$WORK/new/usr/lib/os-release" ] || die "这不是 MyLinux 根文件系统"
+[ -d "$WORK/new/lib/modules" ] || die "载荷缺内核模块"
+. "$WORK/new/usr/lib/os-release"; info "payload: $PRETTY_NAME"
+
+# ---------- 3) 替换根 ----------
+say "Replacing root$([ "$DRY" = 1 ] && echo " (dry run)")"
+RS=(rsync -aHAX --numeric-ids --delete)
+for e in /proc /sys /dev /run /tmp /mnt /media /boot/efi \
+         /var/lib/mylinux /etc/mylinux /var/lib/dsh/.dsh/storages; do
+  RS+=(--exclude="$e")
+done
+if [ "$DRY" = 1 ]; then
+  "${RS[@]}" -n --itemize-changes "$WORK/new/" / | head -n 40
+  say "dry run only; nothing changed"
+  exit 0
+fi
+"${RS[@]}" "$WORK/new/" / | tail -n 3
+
+say "Regenerating initramfs and boot menu"
+update-initramfs -u -k all 2>&1 | tail -n 2 || warn "initramfs update failed"
+update-grub 2>&1 | tail -n 3 || warn "update-grub failed"
+
+{ echo "=== $(date -Is) upgraded from $PAYLOAD ==="; . /etc/os-release; echo "now: $PRETTY_NAME"; } >> "$LOG"
+say "Upgrade complete"
+echo "    回滚: 重启时在 GRUB 选 “MyLinux (rollback: snapshot ...)”"
+echo "          或执行 base-rollback --apply 把快照写回根分区"

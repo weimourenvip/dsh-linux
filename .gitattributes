@@ -1,0 +1,13 @@
+# 统一按 LF 存储；Windows 检出时脚本仍是 LF（bash 需要）
+* text=auto eol=lf
+
+*.sh   text eol=lf
+*.py   text eol=lf eol=lf
+*.cmd  text eol=crlf
+*.bat  text eol=crlf
+
+*.iso  binary
+*.qcow2 binary
+*.png  binary
+*.jpg  binary
+*.gif  binary

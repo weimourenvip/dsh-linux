@@ -1,0 +1,12 @@
+#!/bin/bash
+# 进程（禁止对 PID 1 操作）
+case "${1:-list}" in
+  list) ps -eo pid,ppid,pcpu,pmem,etime,args --sort=-pcpu | head -n "${2:-20}" ;;
+  find) pgrep -af "${2:?pattern}" | head -n 30 ;;
+  kill)
+    p="${2:?pid}"
+    [ "$p" = 1 ] && { echo "refuse to kill PID 1"; exit 3; }
+    kill "${3:--15}" "$p" && echo "signal sent to $p" ;;
+  tree) pstree -p | head -n 40 ;;
+  *) echo "usage: proc list [n]|find <pattern>|kill <pid> [sig]|tree" ;;
+esac

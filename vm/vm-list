@@ -1,0 +1,11 @@
+#!/bin/bash
+. /usr/local/lib/mylinux/vm-lib.sh
+printf "%-16s %-9s %-8s %-8s %s\n" NAME STATE PID DISK IOMMU
+for f in "$VM_DIR"/*.qcow2; do
+  [ -e "$f" ] || continue
+  n=$(basename "$f" .qcow2)
+  if vm_running "$n"; then s=running; else s=stopped; fi
+  sz=$(du -h "$f" 2>/dev/null | cut -f1)
+  pf=""; [ -f "$VM_DIR/$n.vfio" ] && pf=$(cat "$VM_DIR/$n.vfio")
+  printf "%-16s %-9s %-8s %-8s %s\n" "$n" "$s" "$(vm_pid $n)" "$sz" "${pf:-none}"
+done

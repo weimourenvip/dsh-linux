@@ -1,0 +1,41 @@
+#!/bin/bash
+# mylinux-mem — 跨会话记忆（markdown 单文件 + 模式标签）
+#   mem add "[Mode] 内容"   追加一条（自动加日期；建议带模式标签）
+#   mem list [标签|关键词]  列出（不带参数=最近 20 条；带参数=按标签/关键词过滤）
+#   mem tail [N]            最近 N 条（默认 20）
+#   mem search <关键词>     全文检索并给行号
+#   mem forget <行号>       删除某条（先 search/list 看行号）
+#   mem path                打印存储位置
+set -uo pipefail
+MEMDIR=${MYLINUX_MEM_DIR:-/var/lib/mylinux/memory}
+MAIN="$MEMDIR/MEMORY.md"
+
+[ "$(id -u)" -eq 0 ] || exec sudo -n "$0" "$@"
+mkdir -p "$MEMDIR"
+if [ ! -f "$MAIN" ]; then
+  printf "# 长期记忆\n\n> mem 维护。每条一行，建议带 [模式] 标签。\n\n" > "$MAIN"
+fi
+
+CMD="${1:-list}"; shift || true
+case "$CMD" in
+  add)
+    [ $# -gt 0 ] || { echo "usage: mem add \"[Mode] 内容\""; exit 1; }
+    printf -- "- [%s] %s\n" "$(date +%Y-%m-%d)" "$*" >> "$MAIN"
+    echo "已记录" ;;
+  list)
+    if [ $# -gt 0 ]; then
+      grep -in -- "$*" "$MAIN" || echo "（没有匹配「$*」的条目）"
+    else
+      grep -E "^- " "$MAIN" | tail -n 20 || echo "（还没有记忆）"
+    fi ;;
+  tail)
+    grep -E "^- " "$MAIN" | tail -n "${1:-20}" || echo "（还没有记忆）" ;;
+  search)
+    [ $# -gt 0 ] || { echo "usage: mem search <关键词>"; exit 1; }
+    grep -n -- "$*" "$MAIN" || echo "（没找到）" ;;
+  forget)
+    [ $# -gt 0 ] || { echo "usage: mem forget <行号>"; exit 1; }
+    sed -i "${1}d" "$MAIN" && echo "已删除第 $1 行" ;;
+  path) echo "$MAIN" ;;
+  *) sed -n "2,9p" "$0" ;;
+esac

@@ -1,0 +1,20 @@
+[Unit]
+Description=MyLinux first-boot trim (drop modules/firmware for absent hardware)
+Documentation=file:///var/lib/mylinux/trim-report.txt
+ConditionPathExists=!/var/lib/mylinux/.trim-done
+After=local-fs.target
+
+[Service]
+# 输出只进 journal —— 不能是 journal+console，
+# 否则首启 trim 的进度会直接打在 tty1 上、盖住底座菜单。
+# 看进度：journalctl -u mylinux-firstboot-trim  或 /var/lib/mylinux/trim-report.txt
+Type=oneshot
+ExecStart=/usr/local/bin/mylinux-trim
+Nice=19
+IOSchedulingClass=idle
+RemainAfterExit=yes
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

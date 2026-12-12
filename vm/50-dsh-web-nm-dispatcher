@@ -1,0 +1,13 @@
+#!/bin/bash
+# 仅在 IP 真正变化时重启 dsh-web（网络抖动不触发）
+case "${2:-}" in
+  up|dhcp4-change|connectivity-change) ;;
+  *) exit 0 ;;
+esac
+NEW=$(ip -4 -o addr show scope global 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | grep -v '^127\.' | head -n1)
+OLD=$(cat /run/dsh-web/ip 2>/dev/null || echo "")
+[ -n "$NEW" ] || exit 0
+[ "$NEW" = "$OLD" ] && exit 0
+sleep 2
+systemctl restart --no-block dsh-web.service
+systemctl restart --no-block dsh-proxy.service

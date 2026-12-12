@@ -1,0 +1,3 @@
+# 只允许 dsh 以 root 执行 cap（cap 自己按档位做门禁）
+# 注意：cap mode 会拒绝 dsh 调用，防止 AI 自我提权
+dsh ALL=(root) NOPASSWD: /usr/local/bin/cap

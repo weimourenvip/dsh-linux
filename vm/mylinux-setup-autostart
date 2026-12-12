@@ -1,0 +1,24 @@
+#!/bin/bash
+# live 阶段默认进图形向导；装到硬盘后（GUI 已卸载）直接跳过
+set -u
+
+# 只有 live 环境才启动
+[ -e /run/live ] || exit 0
+# GUI 已被卸载就直接退出
+[ -x /usr/local/bin/setup-wizard ] || exit 0
+[ -x /usr/bin/Xorg ] || exit 0
+
+# 等 live 介质挂好、日志系统就绪
+for i in $(seq 1 20); do [ -e /run/live/medium ] && break; sleep 1; done
+
+# 给 tty1 菜单留出 3 秒（起不来时可 Ctrl+Alt+F1 回到菜单）
+sleep 3
+
+if /usr/local/bin/gui-setup >>/var/log/mylinux-gui.log 2>&1; then
+  :
+else
+  echo "graphical setup failed, falling back to text menu" >>/var/log/mylinux-gui.log
+fi
+
+# 向导退出后回到文字菜单（tty1）
+chvt 1 2>/dev/null || true

@@ -1,0 +1,96 @@
+#!/bin/bash
+# 首启把内置插件接成 profile 的正式 bundle（插件页可见、loader 可解析）：
+#   1) $DSH_HOME/node_modules + profiles/web/node_modules 建符号链接
+#   2) profile/package.json：dependencies + dsh.profile.bundles 登记
+#   3) cordis.patch.yml：对 free-search 的 bundle 行做 id 定向 config 覆盖
+set -uo pipefail
+[ "$(id -u)" -eq 0 ] || exec sudo "$0" "$@"
+
+PKGS="dsh-free-search dsh-compaction-vcc"
+NM=/opt/dsh/lib/node_modules/@deepseek-ai/dsh/node_modules
+DSH_HOME=${DSH_HOME:-/var/lib/dsh/.dsh}
+PROFILE=$DSH_HOME/profiles/web
+IDSRC=/usr/local/lib/mylinux/AGENTS-identity.md
+
+mkdir -p "$DSH_HOME/node_modules" "$PROFILE/node_modules"
+
+# 1) 符号链接
+for PKG in $PKGS; do
+  if [ -d "$NM/$PKG" ]; then
+    ln -sfn "$NM/$PKG" "$DSH_HOME/node_modules/$PKG"
+    ln -sfn "$NM/$PKG" "$PROFILE/node_modules/$PKG"
+  else
+    echo "$PKG not bundled, skip"
+  fi
+done
+
+# 2) 全局身份指令（任何工作目录都会读到）
+if [ -f "$IDSRC" ]; then
+  # 只写 user-global 这一份；/AGENTS.md 不写（会被算成另一个 candidate group → 重复注入）
+  install -m 644 "$IDSRC" "$DSH_HOME/AGENTS.md" 2>/dev/null || true
+  rm -f /AGENTS.md 2>/dev/null || true
+  chown dsh:dsh "$DSH_HOME/AGENTS.md" 2>/dev/null || true
+fi
+
+python3 - "$PROFILE" "$(echo $PKGS | tr " " ",")" <<'PY'
+import io, json, os, sys
+profile, pkg = sys.argv[1], sys.argv[2]
+pj = os.path.join(profile, "package.json")
+if os.path.exists(pj):
+    data = json.load(io.open(pj, encoding="utf-8"))
+else:
+    data = {"name": "dsh-profile-web", "private": True}
+for p in pkg.split(","):
+    data.setdefault("dependencies", {})[p] = "latest"
+prof = data.setdefault("dsh", {}).setdefault("profile", {})
+bundles = prof.setdefault("bundles", [])
+# 关键：基础 bundle 必须在最前面。
+# 如果 package.json 是新建的（首启全新的 /var/lib/dsh），这里不补的话
+# 就只有我们自己的包，base/web-app 缺失 → 没有 web/tools/settings 服务
+# → 所有插件 pending → dsh 启动即退出（本次真机复现过）。
+BASE_BUNDLES = ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app"]
+for x in reversed(BASE_BUNDLES):
+    if x not in bundles:
+        bundles.insert(0, x)
+for p in pkg.split(","):
+    if p not in bundles:
+        bundles.append(p)
+io.open(pj, "w", encoding="utf-8").write(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+print("package.json: bundles=%s" % bundles)
+
+pp = os.path.join(profile, "cordis.patch.yml")
+src = io.open(pp, encoding="utf-8").read() if os.path.exists(pp) else ""
+lines = src.split("\n")
+out, i = [], 0
+while i < len(lines):
+    l = lines[i]
+    if l.strip() == "- insert:" and "web-search-free" in "\n".join(lines[i:i + 12]):
+        j = i + 1
+        while j < len(lines) and (lines[j].startswith(" ") or lines[j].strip() == ""):
+            j += 1
+        i = j
+        continue
+    out.append(l)
+    i += 1
+if not any("id: web-search-free" in x for x in out):
+    while out and out[-1].strip() == "":
+        out.pop()
+    out += [
+        "",
+        "- id: web-search-free",
+        "  config:",
+        "    provider: keenable",
+        "    fallbackOrder: [keenable, anysearch, exa, tavily]",
+        "    maxResults: 8",
+        "    cacheTtl: 5",
+        "    bingMarket: zh-CN",
+        "    disabledTools: [advanced_search, domain_search, multi_search, platform_search, video_search, research, weather, cache_search, free_search_test]",
+    ]
+    io.open(pp, "w", encoding="utf-8").write("\n".join(out) + "\n")
+    print("cordis.patch.yml: override written")
+else:
+    print("cordis.patch.yml: already present")
+PY
+
+chown -R dsh:dsh "$DSH_HOME/node_modules" "$PROFILE/node_modules" "$PROFILE/package.json" "$PROFILE/cordis.patch.yml" 2>/dev/null || true
+echo "dsh profile init done"

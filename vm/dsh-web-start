@@ -1,0 +1,110 @@
+#!/bin/bash
+# DSH Web 入口总控
+#   架构：浏览器 --(8080, nginx)--> 127.0.0.1:3080 (dsh)
+#   dsh 只绑 loopback：与 IP 变化彻底解耦，也符合它"禁止绑全网卡"的安全约束
+#   nginx 负责：对外监听、注入启动 token（用户无需手填 URL）、WebSocket 透传
+set -u
+PORT="${DSH_PORT:-3080}"
+WEBPORT="${DSH_WEB_PORT:-8080}"
+RUN=/run/dsh-web
+mkdir -p "$RUN"
+export DSH_HOME=/var/lib/dsh/.dsh
+
+IP=$(ip -4 -o addr show scope global 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | grep -v '^127\.' | head -n1)
+
+# ---- 起 dsh（输出留档，稍后从中取 token）----
+setpriv --reuid=dsh --regid=dsh --init-groups /opt/dsh/bin/dsh --profile web --no-open \
+  --host 127.0.0.1 --port "$PORT" \
+  --public-url "http://127.0.0.1:$PORT/" \
+  --trusted-host "127.0.0.1:$PORT" 127.0.0.1 "localhost:$PORT" localhost \
+  >> "$RUN/dsh.log" 2>&1 &
+DSHPID=$!
+echo "$DSHPID" > "$RUN/pid"
+
+# ---- 等 dsh 打印带 token 的 URL，取出路径+查询串 ----
+TAIL=""
+for i in $(seq 1 90); do
+  U=$(grep -aoE 'https?://[^[:space:]]+' "$RUN/dsh.log" 2>/dev/null | tail -n1)
+  if [ -n "${U:-}" ]; then
+    TAIL=$(echo "$U" | sed -E 's#^https?://[^/]+##')
+    break
+  fi
+  kill -0 "$DSHPID" 2>/dev/null || { echo "dsh exited early" > /dev/console; tail -n 20 "$RUN/dsh.log" > /dev/console; exit 1; }
+  sleep 1
+done
+[ -z "$TAIL" ] && TAIL="/"
+echo "$TAIL" > "$RUN/tail"
+
+# ---- 可选 Basic Auth（/etc/mylinux/dsh-proxy.conf 里设 DSH_BASIC_USER/PASS）----
+AUTH=""
+if [ -r /etc/mylinux/dsh-proxy.conf ]; then
+  . /etc/mylinux/dsh-proxy.conf
+  if [ -n "${DSH_BASIC_USER:-}" ] && [ -n "${DSH_BASIC_PASS:-}" ]; then
+    printf '%s:%s\n' "$DSH_BASIC_USER" "$(printf '%s' "$DSH_BASIC_PASS" | openssl passwd -6 -stdin)" > /etc/nginx/.dsh-htpasswd
+    chmod 640 /etc/nginx/.dsh-htpasswd
+    chown root:www-data /etc/nginx/.dsh-htpasswd 2>/dev/null || true
+    AUTH="auth_basic \"DSH\"; auth_basic_user_file /etc/nginx/.dsh-htpasswd;"
+  fi
+fi
+
+# ---- 生成 nginx 站点 ----
+mkdir -p /etc/nginx/sites-available /etc/nginx/sites-enabled
+cat > /etc/nginx/sites-available/dsh-web <<NGX
+server {
+    listen $WEBPORT default_server;
+    listen [::]:$WEBPORT default_server;
+    server_name _;
+    client_max_body_size 200m;
+
+    # 入口：自动补上 dsh 的启动 token，用户直接开 http://<ip>:$WEBPORT/ 即可
+    location = / {
+        $AUTH
+        proxy_pass http://127.0.0.1:$PORT$TAIL;
+        proxy_http_version 1.1;
+        proxy_set_header Host 127.0.0.1:$PORT;
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_read_timeout 3600s;
+        proxy_buffering off;
+    }
+
+    # 其余请求（资产、API、WebSocket）
+    location / {
+        $AUTH
+        proxy_pass http://127.0.0.1:$PORT;
+        proxy_http_version 1.1;
+        proxy_set_header Host 127.0.0.1:$PORT;
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_read_timeout 3600s;
+        proxy_buffering off;
+    }
+}
+NGX
+ln -sf /etc/nginx/sites-available/dsh-web /etc/nginx/sites-enabled/dsh-web
+if [ -f /etc/nginx/sites-enabled/default ]; then rm -f /etc/nginx/sites-enabled/default; fi
+
+if nginx -t >/dev/null 2>&1; then
+  systemctl reload nginx 2>/dev/null || systemctl restart nginx 2>/dev/null || nginx
+else
+  echo "nginx config test failed" > /dev/console
+fi
+
+# 控制台横幅：菜单占据 tty1 时不打，避免和菜单互相覆盖。
+if pgrep -f "/usr/local/bin/mylinux-menu" >/dev/null 2>&1; then
+  echo "DSH AI control plane ready (see menu on tty1)" >&2
+else
+  {
+    echo ""
+    echo "  ===== DSH AI control plane ====="
+    echo "  open in browser: http://${IP:-<this-ip>}:$WEBPORT/"
+    echo "  (token injected automatically; no manual URL needed)"
+    echo "  first use: Settings -> Models -> DeepSeek API key"
+    echo "  ==============================="
+    echo ""
+  } > /dev/console 2>/dev/null
+fi
+
+wait "$DSHPID"

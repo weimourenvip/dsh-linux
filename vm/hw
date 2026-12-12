@@ -1,0 +1,57 @@
+#!/bin/bash
+# 硬件总览（AI 与人都可用）
+echo "=== CPU ==="
+awk -F: '/model name/{print "  "$2; exit}' /proc/cpuinfo
+echo "  cores: $(nproc)   freq: $(awk -F: '/cpu MHz/{printf "%.0f MHz ", $2; exit}' /proc/cpuinfo)"
+grep -qw vmx /proc/cpuinfo && echo "  virt: VT-x (Intel)" || { grep -qw svm /proc/cpuinfo && echo "  virt: AMD-V" || echo "  virt: none"; }
+echo
+echo "=== memory ==="
+free -h | sed -n '2p' | awk '{print "  total "$2"  used "$3"  avail "$7}'
+echo
+echo "=== board / firmware ==="
+for f in sys_vendor product_name board_name bios_version bios_date; do
+  v=$(cat /sys/class/dmi/id/$f 2>/dev/null); [ -n "$v" ] && echo "  $f: $v"
+done
+[ -d /sys/firmware/efi ] && echo "  firmware mode: UEFI" || echo "  firmware mode: Legacy BIOS"
+echo
+echo "=== PCI summary ==="
+if command -v lspci >/dev/null; then
+  echo "  total: $(lspci | wc -l)"
+  lspci | grep -iE 'vga|3d|display' | sed 's/^/  gpu:   /'
+  lspci | grep -iE 'ethernet|network' | sed 's/^/  nic:   /'
+  echo "  usb controllers: $(lspci | grep -c 'USB controller')"
+  echo "  storage ctrls: $(lspci | grep -cE 'SATA|NVMe|RAID')"
+fi
+echo
+echo "=== storage ==="
+for d in /sys/block/sd* /sys/block/nvme*n1; do
+  [ -d "$d" ] || continue
+  nm=$(basename "$d")
+  rot=$(cat "$d/queue/rotational" 2>/dev/null)
+  ra=$(cat "$d/queue/read_ahead_kb" 2>/dev/null)
+  sw=$(cat "$d/queue/scheduler" 2>/dev/null | sed "s/.*\[\(.*\)\].*/\1/")
+  printf "  %s: %s   read_ahead=%sKB   调度=%s\n" "$nm" "$([ "$rot" = 1 ] && echo HDD || echo SSD)" "${ra:-?}" "${sw:-?}"
+done
+if command -v smartctl >/dev/null 2>&1; then
+  for dev in $(lsblk -dn -o NAME,TYPE 2>/dev/null | awk '$2=="disk" && $1 ~ /^(sd|nvme|vd|hd)/ {print "/dev/"$1}'); do
+    [ -e "$dev" ] || continue
+    h=$(smartctl -H "$dev" 2>/dev/null | awk -F: "/SMART overall-health/{gsub(/^ +/,\"\",\$2); print \$2}")
+    t=$(smartctl -A "$dev" 2>/dev/null | awk "/Temperature_Celsius|Airflow_Temperature/{print \$10; exit}")
+    p=$(smartctl -A "$dev" 2>/dev/null | awk "/Power_On_Hours/{print \$10; exit}")
+    echo "  $dev: health=${h:-未知}  temp=${t:-?}C  power_on=${p:-?}h"
+  done
+fi
+echo
+echo "=== temperature ==="
+for z in /sys/class/thermal/thermal_zone*; do
+  [ -r "$z/temp" ] || continue
+  t=$(cat "$z/temp"); echo "  $(cat $z/type 2>/dev/null): $((t/1000))C"
+done 2>/dev/null | head -n 6
+echo
+echo "=== IOMMU ==="
+n=$(ls /sys/kernel/iommu_groups 2>/dev/null | wc -l)
+echo "  groups: $n   $([ "$n" -gt 0 ] && echo '(passthrough ok)' || echo '(unavailable: enable VT-d and intel_iommu=on)')"
+echo
+echo "=== KVM ==="
+[ -e /dev/kvm ] && echo "  /dev/kvm present, VMs usable" || echo "  /dev/kvm missing"
+echo "  qemu: $(command -v qemu-system-x86_64 || echo "not installed")"

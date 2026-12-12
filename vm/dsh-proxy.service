@@ -1,0 +1,14 @@
+[Unit]
+Description=DSH Web nginx front (inject launch token)
+After=dsh-web.service nginx.service
+Wants=dsh-web.service
+Requires=nginx.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/dsh-proxy-setup
+RemainAfterExit=yes
+StandardOutput=journal
+
+[Install]
+WantedBy=multi-user.target

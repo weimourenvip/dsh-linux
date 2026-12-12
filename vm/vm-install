@@ -1,0 +1,82 @@
+#!/bin/bash
+# 交互式：把 ISO 或 U 盘里的安装程序交给客户机
+# Windows 安装时会看到一块虚拟磁盘（qcow2），物理盘完全不受影响
+set -u
+. /usr/local/lib/mylinux/vm-lib.sh
+
+[ "$(id -u)" -eq 0 ] || exec sudo "$0" "$@"
+
+echo "=== 1) guest name ==="
+printf "  name [win11]: "; read -r NAME; NAME=${NAME:-win11}
+printf "  disk size GB [40]: "; read -r SZ; SZ=${SZ:-40}
+
+echo "=== 2) install media ==="
+echo "  1) ISO file"
+echo "  2) physical USB stick (passthrough)"
+printf "  select [1]: "; read -r MEDIA_KIND; MEDIA_KIND=${MEDIA_KIND:-1}
+
+if [ "$MEDIA_KIND" = 2 ]; then
+  echo "  USB block devices:"
+  echo "  (a disk carrying the MyLinux base is refused)"
+  lsblk -dn -o NAME,SIZE,MODEL | sed "s/^/    \/dev\//"
+  printf "  device (e.g. /dev/sdb): "; read -r DEV
+  [ -b "$DEV" ] || { echo "  not a block device"; exit 1; }
+  # 底座保护：绝不把带 MYLINUX 标记的整盘交给客户机
+  if sgdisk -p "$DEV" 2>/dev/null | grep -qi "MYLINUX"; then
+    echo "  REFUSED: $DEV carries the MyLinux base (GPT label MYLINUX-*)."
+    echo "          Installing here would overwrite the base system."
+    exit 1
+  fi
+  if mount | grep -q "^$DEV"; then echo "  REFUSED: $DEV is mounted"; exit 1; fi
+  HOSTADDR=$(lsblk -no NAME "$DEV" >/dev/null 2>&1; echo 1)
+  echo "  note: usb-host needs bus/addr; using whole-device passthrough via usb-storage"
+  EXTRA="-drive if=none,id=usbstick,file=$DEV,format=raw -device usb-storage,drive=usbstick"
+  NEED_CREATE=1
+else
+  echo "  ISO files available:"
+  for d in /var/lib/mylinux/iso /run/live/medium /home/demo/work /root; do
+    ls "$d"/*.iso 2>/dev/null | sed "s/^/    /"
+  done
+  printf "  ISO path: "; read -r ISO
+  [ -f "$ISO" ] || { echo "  not found"; exit 1; }
+  EXTRA="-drive file=$ISO,media=cdrom,readonly=on"
+fi
+
+vm_exists "$NAME" && { echo "  guest $NAME already exists"; exit 1; }
+vm_create "$NAME" "$SZ"
+
+echo "=== 3) remote desktop ==="
+echo "  安装操作系统需要看画面。开启后默认无密码，局域网直连。"
+printf "  开启远程桌面? (Y/n): "; read -r RD; RD=${RD:-y}
+printf "  要密码吗? (y/N): "; read -r RDAUTH; RDAUTH=${RDAUTH:-n}
+SEC=no; [ "${RDAUTH,,}" = y ] && SEC=yes
+DISPARGS=(-display none)
+if [ "${RD,,}" = y ] || [ "${RD,,}" = yes ]; then
+  vm_vnc_setup "$NAME" "$SEC" || { echo "  无法分配 VNC 显示"; exit 1; }
+  DISPARGS=("${VM_VNC_ARGS[@]}")
+fi
+
+echo "=== 4) booting installer ==="
+qemu-system-x86_64 -name "$NAME" -m 4096 -smp 2 \
+  $( [ -f "$OVMF_CODE" ] && echo "-drive if=pflash,format=raw,readonly=on,file=$OVMF_CODE -drive if=pflash,format=raw,file=$VM_DIR/$NAME.vars.fd" ) \
+  -drive file="$VM_DIR/$NAME.qcow2",if=virtio,format=qcow2 \
+  $EXTRA \
+  -netdev user,id=n0 -device virtio-net-pci,netdev=n0 \
+  "${DISPARGS[@]}" -daemonize -pidfile "$VM_DIR/$NAME.pid" -boot order=d
+
+echo ""
+echo "  installer booted (pid $(vm_pid "$NAME"))"
+echo "  物理盘未被触碰：安装程序只看到 $VM_DIR/$NAME.qcow2"
+if [ "$RD" != n ] && [ "${RD,,}" != no ]; then
+  vm_vnc_web_start "$NAME"
+  vm_vnc_info "$NAME"
+fi
+echo ""
+if [ "$RD" != n ] && [ "${RD,,}" != no ]; then
+  vm_vnc_web_start "$NAME"
+  vm_vnc_info "$NAME"
+fi
+echo ""
+echo "  物理盘未被触碰：安装程序只看到 $VM_DIR/$NAME.qcow2"
+echo "  装完后：vm-stop $NAME && vm-start $NAME           （无桌面，后台跑）"
+echo "          vm-stop $NAME && vm-start $NAME --vnc     （要看桌面）"

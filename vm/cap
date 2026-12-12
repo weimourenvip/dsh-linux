@@ -1,0 +1,203 @@
+#!/bin/bash
+# cap —— 硬件能力统一入口（AI 与人都用这个）
+# 每个子命令声明所需档位：read=只读 / normal=普通 / full=完全 / net=网络单独授权
+# 档位文件: /etc/mylinux/mode  内容: readonly | normal | full
+set -u
+MODE_FILE=/etc/mylinux/mode
+NET_TOKEN=/etc/mylinux/net-authorized
+MODE=$(cat "$MODE_FILE" 2>/dev/null || echo normal)
+
+need() {
+  local req="$1"
+  case "$req" in
+    read) [ "$MODE" = readonly ] || [ "$MODE" = normal ] || [ "$MODE" = full ] ;;
+    normal) [ "$MODE" = normal ] || [ "$MODE" = full ] ;;
+    full) [ "$MODE" = full ] ;;
+    net)  [ "$MODE" = full ] && [ -f "$NET_TOKEN" ] ;;
+  esac || { echo "denied: requires $req, current mode=$MODE"; exit 3; }
+}
+
+# root 重执行必须带上子命令 CMD，否则会退化成打印帮助
+root() { [ "$(id -u)" -eq 0 ] || exec sudo -n "$0" "$CMD" "$@"; }
+audit() { printf "%s MODE=%s CMD=%s ARGS=%s\n" "$(date -Is)" "$MODE" "$1" "$*" >> /var/log/mylinux-audit.log 2>/dev/null || true; }
+
+CMD="${1:-help}"; shift || true
+
+case "$CMD" in
+  list)
+    cat <<TXT
+cap - hardware capability list   ([r]=read [n]=normal [f]=full [net]=network needs separate auth)
+
+  [r] info                     overview: CPU/mem/DMI/PCI/temp/IOMMU
+  [r] sensors                  temperature, voltage, fans (lm-sensors)
+  [r] dmi                      full DMI/SMBIOS
+  [r] pci list                 list PCI devices (with driver binding)
+  [r] pci read <BDF> <off> <len>     read config space
+  [f] pci write <BDF> <off> <val>    write config space (DANGEROUS)
+  [r] msr read <reg> [cpu]     read MSR
+  [f] msr write <reg> <val> [cpu]    write MSR (DANGEROUS)
+  [r] cpufreq show             frequency and governor
+  [n] cpufreq set <governor>   switch scaling governor
+  [f] cpufreq limit <min> <max>      set frequency bounds (KHz)
+  [r] i2c scan [bus]           scan SMBus/I2C devices
+  [f] i2c get <bus> <addr> <reg>     read device register
+  [f] i2c set <bus> <addr> <reg> <val>  write device register (DANGEROUS)
+  [r] efivar list              list UEFI variables
+  [f] efivar get/set <name>    read/write UEFI variable (write may brick)
+  [r] hwmon list               fan/voltage sensors
+  [f] hwmon set <path> <val>   write pwm etc (fan control)
+  [r] mem read <addr> <len>    read physical memory (needs iomem=relaxed)
+  [f] vfio bind/unbind <BDF>   passthrough bind/unbind
+  [n] gpio list                list GPIO controllers
+  [r] net status               network status (read only)
+  [net] net set <args>         network changes (full mode + separate auth)
+TXT
+    echo; echo "current mode: $MODE"; echo "net authorization: $([ -f $NET_TOKEN ] && echo authorized || echo not-authorized)"
+    ;;
+
+  mode)
+    if [ -z "${1:-}" ]; then echo "$MODE"; exit 0; fi
+    # 关键：禁止 AI 自己改档位（防自我提权）
+    if [ "${SUDO_USER:-}" = "dsh" ] || [ "$(id -un)" = "dsh" ]; then
+      echo "denied: mode can only be changed by a human at the console"; exit 3
+    fi
+    root "$@"
+    case "$1" in readonly|normal|full) echo "$1" > "$MODE_FILE"; echo "mode -> $1";;
+      *) echo "usage: cap mode readonly|normal|full"; exit 1;; esac
+    ;;
+
+  info) need read; root "$@";
+    awk -F: "/model name/{print \"CPU: \" \$2; exit}" /proc/cpuinfo
+    echo "memory: $(free -h | awk "/Mem:/{print \$2}")"
+    echo "firmware: $([ -d /sys/firmware/efi ] && echo UEFI || echo Legacy)"
+    echo "PCI devices: $(lspci 2>/dev/null | wc -l)   IOMMU groups: $(ls /sys/kernel/iommu_groups 2>/dev/null | wc -l)"
+    ;;
+
+  sensors) need read; root "$@"; command -v sensors >/dev/null && sensors || echo "lm-sensors not installed" ;;
+  dmi) need read; root "$@"; command -v dmidecode >/dev/null && dmidecode -q 2>/dev/null | head -n 60 || echo "dmidecode missing" ;;
+
+  pci) need read; SUB="${1:-list}"; shift || true
+    case "$SUB" in
+      list) lspci -nnk ;;
+      read) need read; root "$@"; setpci -s "$1" "$2" 2>/dev/null || echo "read failed" ;;
+      write) need full; root "$@"; audit pci.write "$@"; setpci -s "$1" "$2=$3" && echo "wrote $1 $2=$3" ;;
+      *) echo "usage: cap pci list|read|write" ;;
+    esac ;;
+
+  msr) need read; SUB="${1:-}"; shift || true
+    modprobe msr 2>/dev/null || true
+    case "$SUB" in
+      read) need read; root "$@"; CPU="${2:-0}"; command -v rdmsr >/dev/null && rdmsr -p "$CPU" "$1" || { echo "msr-tools missing"; }; ;;
+      write) need full; root "$@"; CPU="${3:-0}"; audit msr.write "$@"; wrmsr -p "$CPU" "$1" "$2" && echo "wrote MSR $1=$2" ;;
+      *) echo "usage: cap msr read <reg> [cpu] | write <reg> <val> [cpu]" ;;
+    esac ;;
+
+  cpufreq) SUB="${1:-show}"; shift || true
+    case "$SUB" in
+      show) need read; echo "governor: $(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null || echo n/a)"; grep -H . /sys/devices/system/cpu/cpu0/cpufreq/scaling_{min,max,cur}_freq 2>/dev/null ;;
+      set) need normal; root "$@"; audit cpufreq.set "$@"; for c in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do echo "$1" > "$c" 2>/dev/null; done; echo "governor -> $1" ;;
+      limit) need full; root "$@"; audit cpufreq.limit "$@"; for c in /sys/devices/system/cpu/cpu*/cpufreq; do echo "$1" > "$c/scaling_min_freq" 2>/dev/null; echo "$2" > "$c/scaling_max_freq" 2>/dev/null; done; echo "freq limit $1..$2 KHz" ;;
+    esac ;;
+
+  i2c) need read; SUB="${1:-scan}"; shift || true
+    modprobe i2c-dev 2>/dev/null || true
+    case "$SUB" in
+      scan) need read; root "$@"; for b in ${1:-/dev/i2c-*}; do echo "== $b"; command -v i2cdetect >/dev/null && i2cdetect -y "${b#/dev/i2c-}" 2>/dev/null || echo "i2c-tools missing"; done ;;
+      get) need full; root "$@"; command -v i2cget >/dev/null && i2cget -y "$1" "$2" "$3" || echo "i2c-tools missing" ;;
+      set) need full; root "$@"; audit i2c.set "$@"; command -v i2cset >/dev/null && i2cset -y "$1" "$2" "$3" "$4" ;;
+    esac ;;
+
+  efivar) need read; SUB="${1:-list}"; shift || true
+    case "$SUB" in
+      list) ls /sys/firmware/efi/efivars 2>/dev/null | head -n 40 || echo "not UEFI or unreadable" ;;
+      get) need read; root "$@"; od -An -t u1 "/sys/firmware/efi/efivars/$1" 2>/dev/null | head -n 2 ;;
+      set) need full; root "$@"; echo "writing EFI vars is dangerous; do it manually under /sys/firmware/efi/efivars/"; exit 1 ;;
+    esac ;;
+
+  hwmon) need read; SUB="${1:-list}"; shift || true
+    case "$SUB" in
+      list) for h in /sys/class/hwmon/hwmon*; do echo "== $h $(cat $h/name 2>/dev/null)"; ls $h | grep -E "^(temp|fan|pwm|in)" | head -n 6; done ;;
+      set) need full; root "$@"; audit hwmon.set "$@"; echo "$2" > "$1" && echo "wrote $1=$2" ;;
+    esac ;;
+
+  mem) need read; SUB="${1:-read}"; shift || true
+    case "$SUB" in
+      read) need read; root "$@"; command -v devmem2 >/dev/null || command -v busybox >/dev/null; devmem "$1" "${2:-4}" 2>/dev/null || echo "needs iomem=relaxed and devmem" ;;
+    esac ;;
+
+  vfio) need normal; SUB="${1:-status}"; shift || true
+    case "$SUB" in
+      status) for d in /sys/bus/pci/devices/*; do drv=$(basename "$(readlink $d/driver 2>/dev/null)" 2>/dev/null); [ "$drv" = vfio-pci ] && echo "$(basename $d) -> vfio-pci"; done ;;
+      bind) need full; root "$@"; audit vfio.bind "$@"; dev="$1";
+        echo vfio-pci > "/sys/bus/pci/devices/$dev/driver_override" 2>/dev/null || true
+        echo "$dev" > /sys/bus/pci/drivers/vfio-pci/bind && echo "bound $dev to vfio-pci" ;;
+      unbind) need full; root "$@"; audit vfio.unbind "$@"; echo "$1" > /sys/bus/pci/drivers/vfio-pci/unbind && echo "unbound $1" ;;
+    esac ;;
+
+  gpio) need normal; root "$@"; command -v gpiodetect >/dev/null && gpiodetect || echo "gpiod tools missing" ;;
+
+  bios) SUB="${1:-list}"; shift || true
+    case "$SUB" in
+      list) need read; root "$@"; command -v efibootmgr >/dev/null || { echo "efibootmgr not installed"; exit 1; }
+            efibootmgr -v 2>/dev/null ;;
+      order) need full; root "$@"; [ -n "${1:-}" ] || { echo "usage: cap bios order 0001,0002"; exit 1; }
+            audit bios order "$1"; efibootmgr -o "$1" && efibootmgr ;;
+      add) need full; root "$@"; L="${1:-}"; D="${2:-}"; [ -n "$L" ] && [ -n "$D" ] || { echo "usage: cap bios add LABEL /dev/sdX [part]"; exit 1; }
+            audit bios add "$L $D"; efibootmgr -c -L "$L" -d "$D" -p "${3:-1}" && efibootmgr ;;
+      rm) need full; root "$@"; [ -n "${1:-}" ] || { echo "usage: cap bios rm 0001"; exit 1; }
+            audit bios rm "$1"; efibootmgr -b "$1" -B && efibootmgr ;;
+      next) need full; root "$@"; audit bios next "$1"; efibootmgr -n "${1:-0000}" ;;
+      active) need full; root "$@"; ID="${1:-}"; ON="${2:-on}"
+            if [ "$ON" = "on" ]; then efibootmgr -b "$ID" -a; else efibootmgr -b "$ID" -A; fi ;;
+      setup) need full; root "$@"; audit bios setup
+            echo "rebooting into firmware setup in 3 seconds..."
+            sleep 3
+            systemctl reboot --firmware-setup || { echo "firmware setup reboot unsupported; use the vendor hotkey (F2/F12/Del)"; exit 1; } ;;
+      var) VS="${1:-list}"; shift || true
+           case "$VS" in
+             list) need read; root "$@"
+                   for v in /sys/firmware/efi/efivars/*; do [ -f "$v" ] && basename "$v"; done 2>/dev/null | sed "s/-[0-9a-f]\{8\}-[0-9a-f]\{4\}-[0-9a-f]\{4\}-[0-9a-f]\{4\}-[0-9a-f]\{12\}$//" | sort -u ;;
+             get) need read; root "$@"; N="${1:-}"; G="${2:-}"
+                  F="/sys/firmware/efi/efivars/${N}-${G}"
+                  [ -f "$F" ] || { echo "not found: $F"; exit 1; }
+                  echo "size: $(stat -c %s "$F") bytes"
+                  od -An -tx1 -j4 "$F" | tr -d " \n"; echo ;;
+             set) need full; root "$@"; N="${1:-}"; G="${2:-}"; HEX="${3:-}"; ATTRS="${4:-7}"
+                  [ -n "$N" ] && [ -n "$G" ] && [ -n "$HEX" ] || { echo "usage: cap bios var set NAME GUID HEXBYTES [ATTRS]"; exit 1; }
+                  audit bios var-set "$N $G"
+                  chattr -i "/sys/firmware/efi/efivars/${N}-${G}" 2>/dev/null || true
+                  python3 - "$N" "$G" "$HEX" "$ATTRS" <<PYEOF
+import os, struct, sys
+name, guid, hexs, attrs = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
+p = "/sys/firmware/efi/efivars/%s-%s" % (name, guid)
+data = struct.pack("<I", attrs) + bytes.fromhex(hexs)
+try:
+    os.chmod(p, 0o644)
+except Exception:
+    pass
+with open(p, "wb") as f:
+    f.write(data)
+print("wrote %d bytes to %s" % (len(data), p))
+PYEOF
+                  ;;
+             rm) need full; root "$@"; N="${1:-}"; G="${2:-}"
+                 F="/sys/firmware/efi/efivars/${N}-${G}"
+                 [ -f "$F" ] || { echo "not found: $F"; exit 1; }
+                 audit bios var-rm "$N $G"
+                 chattr -i "$F" 2>/dev/null || true
+                 rm -f "$F" && echo "removed $F" ;;
+             *) echo "cap bios var: list|get|set|rm" ;;
+           esac ;;
+      secboot) need read; command -v mokutil >/dev/null && mokutil --sb-state 2>/dev/null || echo "mokutil not installed" ;;
+      fwupd) need normal; command -v fwupdmgr >/dev/null && fwupdmgr get-devices 2>/dev/null || echo "fwupd not installed" ;;
+      *) echo "cap bios: list | order SEQ | add LABEL DEV [PART] | rm ID | next ID | active ID on|off"
+         echo "          setup | var list|get|set|rm | secboot | fwupd" ;;
+    esac ;;
+  net) SUB="${1:-status}"; shift || true
+    case "$SUB" in
+      status) need read; ip -br addr; ip route | head -n 3 ;;
+      set) need net; root "$@"; audit net.set "$@"; echo "network changes need full mode + /etc/mylinux/net-authorized"; echo "examples: ip link / nmcli / iptables" ;;
+    esac ;;
+
+  *) sed -n "2,10p" "$0"; echo; echo "full list: cap list" ;;
+esac

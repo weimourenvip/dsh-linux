@@ -1,0 +1,115 @@
+#!/bin/bash
+# MyLinux 全量自检（自动区分 live / 已安装系统）
+exec 2>&1
+P=0; F=0; W=0
+ok()  { printf "  [PASS] %s\n" "$*"; P=$((P+1)); }
+bad() { printf "  [FAIL] %s\n" "$*"; F=$((F+1)); }
+inf() { printf "  [info] %s\n" "$*"; }
+wrn() { printf "  [warn] %s\n" "$*"; W=$((W+1)); }
+sec() { printf "\n=== %s ===\n" "$*"; }
+
+LIVE=0; [ -d /run/live ] && LIVE=1
+IP=$(ip -4 -o addr show scope global 2>/dev/null | awk "{print \$4}" | cut -d/ -f1 | grep -v "^127\\." | head -n1)
+MODE=$(cat /etc/mylinux/mode 2>/dev/null || echo unknown)
+
+sec "0 environment"
+inf "mode: $([ "$LIVE" = 1 ] && echo live || echo installed)   privilege: $MODE   ip: ${IP:-none}"
+
+sec "1 system"
+inf "kernel: $(uname -r)"
+inf "release: $(. /etc/os-release 2>/dev/null; echo $PRETTY_NAME)"
+[ -x /sbin/init ] && [ -L /sbin/init -o -f /sbin/init ] && ok "init present" || bad "init missing"
+[ -f /etc/mylinux/boot-mode ] && inf "boot-mode: $(cat /etc/mylinux/boot-mode)"
+
+sec "2 display / console"
+[ -c /dev/tty0 ] && ok "tty0 available" || bad "tty0 missing"
+inf "framebuffer: $(ls /sys/class/graphics/ 2>/dev/null | tr "\n" " ")"
+
+sec "3 storage"
+inf "block devices: $(lsblk -dn -o NAME | grep -v loop | tr "\n" " ")"
+ok "rootfs: $(findmnt -no SOURCE,FSTYPE /)"
+if findmnt -no SOURCE /var/lib/mylinux >/dev/null 2>&1; then
+  ok "guest data on separate device: $(findmnt -no SOURCE /var/lib/mylinux)"
+else
+  [ "$LIVE" = 1 ] && inf "guest data: live overlay (normal)" || wrn "guest data partition not mounted at /var/lib/mylinux"
+fi
+
+sec "4 network"
+for d in $(ip -o link show | awk -F": " "{print \$2}" | grep -v lo); do
+  st=$(cat /sys/class/net/$d/operstate 2>/dev/null)
+  inf "$d: $st"
+done
+[ -n "$IP" ] && ok "got IPv4: $IP" || bad "no IPv4 address"
+ping -c1 -W2 223.5.5.5 >/dev/null 2>&1 && ok "internet reachable" || inf "internet unreachable (captive portal or offline)"
+
+sec "5 WiFi"
+if command -v nmcli >/dev/null; then
+  inf "wifi devices: $(nmcli -t -f DEVICE,TYPE device 2>/dev/null | grep wifi | cut -d: -f1 | tr "\n" " ")"
+  n=$(nmcli -t -f SSID device wifi list 2>/dev/null | grep -c . || true)
+  [ "${n:-0}" -gt 0 ] && ok "scanned $n WiFi networks" || inf "no WiFi scan result"
+  inf "iwlwifi firmware: $(ls /lib/firmware/iwlwifi-*.ucode 2>/dev/null | wc -l) files"
+fi
+
+sec "6 drivers & firmware"
+inf "loaded modules: $(lsmod | wc -l)"
+inf "available modules: $(find /lib/modules -name "*.ko*" 2>/dev/null | wc -l)"
+inf "firmware files: $(find /lib/firmware -type f 2>/dev/null | wc -l) / $(du -sh /lib/firmware 2>/dev/null | cut -f1)"
+badfw=$(dmesg 2>/dev/null | grep -ci "Direct firmware load .* failed" || true)
+[ "${badfw:-0}" = 0 ] && ok "no firmware load failures" || wrn "$badfw firmware load failures"
+
+sec "7 virtualization"
+grep -qw vmx /proc/cpuinfo && ok "VT-x present" || { grep -qw svm /proc/cpuinfo && ok "AMD-V present" || bad "no hardware virtualization"; }
+[ -e /dev/kvm ] && ok "/dev/kvm available" || bad "/dev/kvm missing"
+lsmod | grep -q "^kvm" && ok "kvm module loaded" || inf "kvm module not loaded yet (loads on first use)"
+ng=$(ls /sys/kernel/iommu_groups 2>/dev/null | wc -l)
+if [ "$ng" -gt 0 ]; then
+  ok "IOMMU groups: $ng (passthrough possible)"
+elif dmesg 2>/dev/null | grep -q "DMAR: IOMMU enabled"; then
+  wrn "IOMMU enabled but 0 groups - enable VT-d in firmware, or try removing iommu=pt"
+else
+  inf "IOMMU not enabled (no DMAR) - passthrough unavailable"
+fi
+
+sec "8 guest tools"
+for c in qemu-system-x86_64 qemu-img; do
+  command -v $c >/dev/null && ok "$c" || bad "$c missing"
+done
+[ -f /usr/share/OVMF/OVMF_CODE_4M.fd ] && ok "OVMF firmware (64-bit UEFI guests)" || wrn "OVMF missing"
+[ -f /usr/share/OVMF/OVMF32_CODE_4M.fd ] && inf "OVMF32 present (32-bit UEFI guests)" || inf "OVMF32 not installed"
+command -v vm-list >/dev/null && ok "vm-list / vm-install / vm-start available" || bad "vm tools missing"
+
+sec "9 AI control plane"
+a=$(systemctl is-active dsh-web 2>/dev/null)
+[ "$a" = active ] && ok "dsh-web: active" || bad "dsh-web: $a"
+port=$(ss -ltn 2>/dev/null | awk "{print \$4}" | grep -oE ":(8080)$" | head -n1)
+[ -n "$port" ] && ok "listening on 8080" || bad "nothing listening on 8080"
+if [ -n "$IP" ]; then
+  code=$(curl -s -o /dev/null -w "%{http_code}" -m 10 "http://$IP:8080/" 2>/dev/null)
+  [ "$code" = 200 ] && ok "web UI returns 200 (no token needed)" || bad "web UI returns $code"
+  inf "open: http://$IP:8080/"
+else
+  inf "no IP yet, cannot test web UI"
+fi
+command -v ai-url >/dev/null && inf "ai-url -> $(ai-url 2>/dev/null)"
+
+sec "10 installer"
+if [ -f /usr/local/lib/mylinux/install.sh ]; then
+  ok "installer present (/usr/local/lib/mylinux/install.sh)"
+else
+  bad "installer missing"
+fi
+[ "$LIVE" = 1 ] && { [ -f /run/live/medium/installer/install.sh ] && ok "live medium installer" || wrn "live medium installer missing"; }
+for c in sgdisk mkfs.ext4 mkfs.vfat rsync grub-install; do
+  command -v $c >/dev/null || bad "$c missing (install will fail)"
+done
+
+sec "11 tools"
+for c in hw cap mylinux-menu boot-repair base-upgrade svc proc log pkg disk netdiag; do
+  command -v $c >/dev/null && ok "$c" || wrn "$c missing"
+done
+
+printf "\n========================================\n"
+printf "  selftest done: PASS=%d  WARN=%d  FAIL=%d\n" "$P" "$W" "$F"
+printf "  mode: %s\n" "$([ "$LIVE" = 1 ] && echo live || echo installed)"
+printf "========================================\n"
+[ "$F" -eq 0 ] && echo "  result: all passed" || echo "  result: $F item(s) failed"

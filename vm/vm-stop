@@ -1,0 +1,12 @@
+#!/bin/bash
+. /usr/local/lib/mylinux/vm-lib.sh
+case "${1:-}" in
+  ""|-*|--*) echo "usage: vm-stop <name>"; exit 2 ;;
+esac
+name="$1"
+p=$(vm_pid "$name")
+if [ -n "$p" ] && kill -0 "$p" 2>/dev/null; then kill "$p"; echo "stopping $name (pid $p)"; else echo "not running"; fi
+vm_vnc_web_stop "$name" || true
+sleep 1
+vm_vnc_release "$name" || true
+rm -f "$VM_DIR/$name.pid"

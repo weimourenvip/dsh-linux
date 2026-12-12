@@ -1,0 +1,61 @@
+#!/bin/bash
+# 网络配置持久化（live 环境用；已装系统上同样安全）
+#
+#   mylinux-net-persist save      把 NM 已保存的连接存到数据分区
+#   mylinux-net-persist restore   开机前把数据分区里的连接灌回 NM
+#
+# 为什么需要：live 的 / 是 overlay(tmpfs)，重启全丢。
+# 只有挂到 MYLINUX-DATA 上的东西才留得下。
+set -uo pipefail
+
+STORE=/var/lib/mylinux/network
+NM_DIR=/etc/NetworkManager/system-connections
+
+mount_data() {
+  # 已挂就直接用
+  if mountpoint -q /var/lib/mylinux 2>/dev/null; then return 0; fi
+  if [ -n "$(ls -A /var/lib/mylinux 2>/dev/null)" ]; then return 0; fi   # 已装系统：就是 / 上的目录
+  local dev
+  dev=$(blkid -L MYLINUX-DATA 2>/dev/null || true)
+  [ -n "$dev" ] || return 1
+  mkdir -p /var/lib/mylinux
+  mount -o rw "$dev" /var/lib/mylinux 2>/dev/null || return 1
+}
+
+cmd="${1:-}"
+case "$cmd" in
+  save)
+    mount_data || exit 0
+    mkdir -p "$STORE"
+    n=0
+    for f in "$NM_DIR"/*.nmconnection; do
+      [ -f "$f" ] || continue
+      cp -f "$f" "$STORE/" 2>/dev/null && n=$((n+1))
+    done
+    chmod 700 "$STORE" 2>/dev/null || true
+    chmod 600 "$STORE"/*.nmconnection 2>/dev/null || true
+    echo "saved $n connection(s) to $STORE"
+    ;;
+  restore)
+    mount_data || exit 0
+    [ -d "$STORE" ] || exit 0
+    mkdir -p "$NM_DIR"
+    n=0
+    for f in "$STORE"/*.nmconnection; do
+      [ -f "$f" ] || continue
+      cp -f "$f" "$NM_DIR/" 2>/dev/null && chmod 600 "$NM_DIR/$(basename "$f")" && n=$((n+1))
+    done
+    if [ "$n" -gt 0 ]; then
+      # 确保自动连接（历史上出现过 autoconnect=false 的情况）
+      for f in "$NM_DIR"/*.nmconnection; do
+        [ -f "$f" ] || continue
+        sed -i "s/^autoconnect=false/autoconnect=true/" "$f" 2>/dev/null || true
+        grep -q "^autoconnect=" "$f" || sed -i "/^\[connection\]/a autoconnect=true" "$f" 2>/dev/null || true
+      done
+      nmcli connection reload 2>/dev/null || true
+      echo "restored $n connection(s)"
+    fi
+    ;;
+  *)
+    sed -n "2,9p" "$0"; exit 1 ;;
+esac

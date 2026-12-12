@@ -1,0 +1,19 @@
+#!/bin/sh
+# 生成"从快照启动"的 GRUB 菜单项（快照不存在时不输出任何东西）
+set -e
+SNAP=/var/lib/mylinux/mylinux-prev.squashfs
+[ -f "$SNAP" ] || exit 0
+KVER=$(ls /boot/vmlinuz-* 2>/dev/null | head -n1 | sed "s|.*vmlinuz-||")
+[ -n "$KVER" ] || exit 0
+[ -f /boot/initrd-squashfs.img ] || exit 0
+SIZE=$(du -h "$SNAP" 2>/dev/null | cut -f1)
+WHEN=$(date -r "$SNAP" "+%Y-%m-%d %H:%M" 2>/dev/null || echo unknown)
+cat <<EOF
+menuentry "MyLinux (rollback: snapshot $WHEN, $SIZE)" --class mylinux-rollback {
+    insmod part_gpt
+    insmod ext2
+    search --no-floppy --fs-uuid --set=root $(findmnt -no UUID /)
+    linux /boot/vmlinuz-$KVER console=tty0 console=ttyS0,115200 quiet
+    initrd /boot/initrd-squashfs.img
+}
+EOF

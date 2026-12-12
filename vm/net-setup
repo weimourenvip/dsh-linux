@@ -1,0 +1,20 @@
+#!/bin/bash
+# 网络配置入口
+if [ "$(id -u)" -ne 0 ]; then exec sudo "$0" "$@"; fi
+cat <<'MENU'
+
+  ===== network setup =====
+   1) Connect WiFi (numbered menu, recommended)
+   2) Advanced: NetworkManager TUI (nmtui)
+   3) Show status only (net-status)
+   0) Exit
+
+MENU
+printf " select: "
+read -r c
+case "${c:-0}" in
+  1) exec /usr/local/bin/wifi-setup ;;
+  2) nmtui || true; stty sane 2>/dev/null || true; printf '\n'; echo "left nmtui" ;;
+  3) exec /usr/local/bin/net-status ;;
+  *) echo " exit" ;;
+esac

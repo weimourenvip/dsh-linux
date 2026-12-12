@@ -1,0 +1,220 @@
+#!/bin/busybox sh
+# ============================================================
+#  底座系统 live 引导 init
+#  不依赖任何内核模块；所有诊断信息同时写 /dev/kmsg，
+#  这样即使串口没接，物理屏幕上也能看到卡在哪一步
+#
+#  介质搜索策略（v2，修复"误启动别的系统"）：
+#    第 1 轮：只认【本系统】的精确路径 /live/filesystem.squashfs（或 /filesystem.squashfs）
+#    第 2 轮：按卷标 MYLINUX 找（ISO_LABEL）
+#    第 3 轮：显式给了 from= 才用；wildcard / 分区里的 *.iso 兜底仅限 from= 指定时
+#  —— 绝不因为某个分区里躺着别的 ISO（比如 ubuntu-*.iso）就把它当 live 介质
+# ============================================================
+export PATH=/bin:/sbin
+BB=/bin/busybox
+
+msg() { echo "[live] $*"; }
+kmsg() { echo "<6>live: $*" > /dev/kmsg 2>/dev/null; msg "$*"; }
+
+rescue() {
+  kmsg "!!! boot failed: $*"
+  kmsg "!!! block devices:"
+  while IFS= read -r line; do kmsg "part $line"; done < /proc/partitions
+  for d in /dev/sd* /dev/sr* /dev/nvme* /dev/vd* /dev/mmcblk*; do
+    [ -b "$d" ] && kmsg "    dev $d"
+  done
+  kmsg "!!! rescue shell (exit reopens it; Ctrl-Alt-Del reboots)"
+  while : ; do
+    $BB sh -i < /dev/console > /dev/console 2>&1 || true
+    kmsg "shell exited, reopening in 5s"
+    $BB sleep 5
+  done
+}
+
+$BB mount -t devtmpfs devtmpfs /dev 2>/dev/null || $BB mount -t tmpfs tmpfs /dev
+$BB mkdir -p /dev/pts /dev/shm /proc /sys /run /tmp /mnt/ro /mnt/rw /mnt/squash /mnt/root /mnt/iso
+$BB mount -t devpts devpts /dev/pts 2>/dev/null
+$BB mount -t tmpfs -o mode=1777 tmpfs /dev/shm 2>/dev/null
+$BB mount -t proc  proc  /proc || rescue "mount proc failed"
+$BB mount -t sysfs sysfs /sys  || rescue "mount sysfs failed"
+$BB mount -t tmpfs -o mode=0755 tmpfs /run
+$BB chmod 1777 /tmp
+
+KVER=$($BB uname -r)
+if [ -d /lib/modules/$KVER ]; then
+  for m in usb-common usbcore xhci-hcd xhci-pci ehci-hcd ehci-pci ohci-hcd ohci-pci uas usb-storage exfat nls_utf8; do
+    $BB modprobe "$m" 2>/dev/null >/dev/null
+  done
+  $BB sleep 1
+else
+  kmsg "no /lib/modules/$KVER in initramfs"
+fi
+
+CMDLINE=$($BB cat /proc/cmdline)
+FROM=""; DEBUG="";
+for arg in $CMDLINE; do
+  case "$arg" in
+    from=*) FROM="${arg#from=}" ;;
+    debug|live-debug) DEBUG=1 ;;
+  esac
+done
+kmsg "cmdline: $CMDLINE"
+
+LIVE_DEV=""; SQF=""; MED_MODE=""
+TRYLOG=""
+
+try_paths() {   # $1 设备 $2 模式(strict|loose)
+  _d="$1"; _mode="$2"
+  [ -b "$_d" ] || return 1
+  for _fs in iso9660 vfat exfat auto; do
+    case "$_fs" in
+      vfat|exfat) _opt="ro,iocharset=utf8,codepage=437" ;;
+      *)          _opt="ro" ;;
+    esac
+    if [ "$_fs" = auto ]; then
+      $BB mount -o "$_opt" "$_d" /mnt/ro 2>/dev/null || continue
+    else
+      $BB mount -t "$_fs" -o "$_opt" "$_d" /mnt/ro 2>/dev/null || continue
+    fi
+
+    # ---- 严格：只认本系统的精确路径 ----
+    for _p in /mnt/ro/live/filesystem.squashfs /mnt/ro/filesystem.squashfs \
+              /mnt/ro/mylinux/filesystem.squashfs /mnt/ro/live/filesystem.sfs; do
+      if [ -f "$_p" ]; then
+        LIVE_DEV="$_d"; SQF="$_p"; MED_MODE=direct
+        kmsg "hit(strict): $_d ($_fs) squashfs=$_p"
+        return 0
+      fi
+    done
+
+    # ---- 宽松：仅当显式 from= 指定该设备时才启用 ----
+    if [ "$_mode" = loose ]; then
+      _w=$($BB find /mnt/ro -maxdepth 2 -name "*.squashfs" 2>/dev/null | $BB head -n1)
+      if [ -n "$_w" ]; then
+        LIVE_DEV="$_d"; SQF="$_w"; MED_MODE=direct
+        kmsg "hit(loose-wildcard): $_d ($_fs) squashfs=$_w"
+        return 0
+      fi
+      for _iso in /mnt/ro/*.iso /mnt/ro/*/*.iso; do
+        [ -f "$_iso" ] || continue
+        if $BB mount -o loop,ro "$_iso" /mnt/iso 2>/dev/null; then
+          _w=$($BB find /mnt/iso -maxdepth 2 -name "*.squashfs" 2>/dev/null | $BB head -n1)
+          if [ -n "$_w" ]; then
+            LIVE_DEV="$_d"; SQF="$_w"; MED_MODE=loop
+            kmsg "hit(loose-iso): $_d -> $_iso"
+            return 0
+          fi
+          $BB umount /mnt/iso 2>/dev/null
+        fi
+      done
+    fi
+
+    $BB umount /mnt/ro 2>/dev/null
+    TRYLOG="$TRYLOG ${_d#/dev/}:${_fs}=no"
+  done
+  return 1
+}
+
+# 第 1 轮：精确路径（所有块设备）
+scan_strict() {
+  for d in /dev/sr* /dev/sd* /dev/vd* /dev/nvme*n* /dev/mmcblk*; do
+    try_paths "$d" strict && return 0
+  done
+  return 1
+}
+
+# 第 2 轮：卷标
+scan_label() {
+  _lbl="$1"
+  for b in /dev/disk/by-label/*; do
+    [ -e "$b" ] || continue
+    case "$(basename "$b")" in
+      "$_lbl"*) try_paths "$b" strict && return 0 ;;
+    esac
+  done
+  return 1
+}
+
+# 第 3 轮：显式 from=
+scan_from() {
+  [ -n "$(echo "$FROM" | tr -d " ")" ] || return 1
+  _x="$FROM"
+  case "$_x" in
+    LABEL=*) scan_label "${_x#LABEL=}" && return 0 ;;
+    *)
+      try_paths "/dev/$_x" loose && return 0
+      try_paths "$_x" loose && return 0
+      ;;
+  esac
+  return 1
+}
+
+i=0; FOUND=0
+while [ $i -lt 20 ]; do
+  if scan_strict; then FOUND=1; break; fi
+  if scan_label "${ISO_LABEL:-MYLINUX}"; then FOUND=1; break; fi
+  if scan_from; then FOUND=1; break; fi
+  i=$((i + 1))
+  kmsg "waiting for mylinux medium... ($i/20)"
+  $BB sleep 1
+done
+[ "$FOUND" = 1 ] || rescue "no MYLINUX medium found (label or /live/filesystem.squashfs); use from=LABEL=MYLINUX"
+
+kmsg "search log:${TRYLOG}"
+kmsg "chosen: dev=$LIVE_DEV squashfs=$SQF mode=$MED_MODE"
+
+[ "$MED_MODE" = loop ] || $BB mount -t squashfs -o ro,loop "$SQF" /mnt/squash \
+  || rescue "mount squashfs failed: $SQF"
+
+if [ "$MED_MODE" = loop ]; then
+  # 直接以 loop 方式挂 squashfs（来源是 ISO 文件内部）
+  $BB mount -t squashfs -o ro,loop "$SQF" /mnt/squash || rescue "mount squashfs(loop) failed: $SQF"
+fi
+
+MEM=$($BB awk "/^MemTotal:/{print \$2}" /proc/meminfo)
+[ -n "$MEM" ] || MEM=1048576
+SIZE="$((MEM / 2))k"
+kmsg "overlay rw size: $SIZE"
+$BB mount -t tmpfs -o "size=$SIZE,mode=0755" tmpfs /mnt/rw || rescue "tmpfs mount failed"
+$BB mkdir -p /mnt/rw/upper /mnt/rw/work
+$BB mount -t overlay -o "lowerdir=/mnt/squash,upperdir=/mnt/rw/upper,workdir=/mnt/rw/work" \
+  overlay /mnt/root || rescue "mount overlay failed (need CONFIG_OVERLAY_FS)"
+
+if [ ! -L /mnt/root/sbin/init ] && [ ! -x /mnt/root/sbin/init ]; then
+  rescue "no /sbin/init in rootfs"
+fi
+kmsg "init -> $($BB readlink /mnt/root/sbin/init 2>/dev/null || echo /sbin/init)"
+
+$BB mkdir -p /mnt/med
+if [ "$MED_MODE" = direct ]; then
+  $BB umount /mnt/ro 2>/dev/null
+  $BB mount -o ro "$LIVE_DEV" /mnt/med 2>/dev/null \
+    || { $BB mount -o ro "$LIVE_DEV" /mnt/ro 2>/dev/null && $BB mount --bind /mnt/ro /mnt/med; }
+  [ -d /mnt/med/live ] && kmsg "medium ready: /mnt/med" || kmsg "warn: medium remount failed"
+else
+  $BB mount --bind /mnt/iso /mnt/med 2>/dev/null && kmsg "ISO bound: /mnt/med"
+fi
+
+$BB mkdir -p /mnt/root/proc /mnt/root/sys /mnt/root/dev /mnt/root/run
+$BB mount --move /dev  /mnt/root/dev
+$BB mount --move /proc /mnt/root/proc
+$BB mount --move /sys  /mnt/root/sys
+$BB mount --move /run  /mnt/root/run
+
+$BB mkdir -p /mnt/root/run/live/medium
+$BB mount --move /mnt/med /mnt/root/run/live/medium 2>/dev/null \
+  || kmsg "warn: medium move failed, installer will not find script"
+[ -f /mnt/root/run/live/medium/live/filesystem.squashfs ] \
+  && kmsg "installer available: /run/live/medium" \
+  || kmsg "note: /run/live/medium empty"
+echo "$LIVE_DEV" > /mnt/root/run/live/info
+echo "$CMDLINE"  > /mnt/root/run/live/cmdline
+kmsg "medium $LIVE_DEV ($MED_MODE) mounted at /run/live/medium"
+
+if [ -n "$DEBUG" ]; then
+  kmsg "debug: shell before switch_root (exit continues)"
+  $BB sh -i < /dev/console > /dev/console 2>&1 || true
+fi
+
+kmsg "switch_root -> /sbin/init"
+exec $BB switch_root /mnt/root /sbin/init

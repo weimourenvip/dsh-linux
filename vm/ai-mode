@@ -1,0 +1,47 @@
+#!/bin/bash
+# 在两种前端模式之间切换
+#   proxy （默认）：nginx:8080 -> dsh 127.0.0.1:3080，自动注入 token
+#   direct        ：dsh 直接绑局域网 IP:3080（不经 nginx）
+# 用法: sudo ai-mode [proxy|direct|status]
+set -u
+MODE="${1:-status}"
+
+IP=$(ip -4 -o addr show scope global 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | grep -v '^127\.' | head -n1)
+
+case "$MODE" in
+  proxy)
+    echo "switching to proxy mode..."
+    systemctl enable nginx >/dev/null 2>&1
+    systemctl start nginx >/dev/null 2>&1
+    rm -f /etc/systemd/system/dsh-web.service.d/override.conf
+    systemctl daemon-reload
+    systemctl restart dsh-web dsh-proxy
+    sleep 3
+    echo "open: http://${IP:-<ip>}:8080/"
+    ;;
+  direct)
+    echo "switching to direct mode (dsh binds $IP:3080)..."
+    [ -z "$IP" ] && { echo "no LAN IP yet, connect network first"; exit 1; }
+    mkdir -p /etc/systemd/system/dsh-web.service.d
+    cat > /etc/systemd/system/dsh-web.service.d/override.conf <<EOF
+[Service]
+ExecStart=
+ExecStart=/opt/dsh/bin/dsh --profile web --no-open --host $IP --port 3080 --public-url http://$IP:3080/ --trusted-host $IP:3080 $IP
+User=dsh
+EOF
+    systemctl daemon-reload
+    systemctl stop nginx 2>/dev/null
+    systemctl restart dsh-web
+    sleep 3
+    echo "open: http://$IP:3080/  (run ai-url for the token URL)"
+    ;;
+  status)
+    echo "IP        : ${IP:-none}"
+    echo "dsh-web   : $(systemctl is-active dsh-web)"
+    echo "dsh-proxy : $(systemctl is-active dsh-proxy)"
+    echo "nginx     : $(systemctl is-active nginx)"
+    echo "ports     : $(ss -ltn | awk '{print $4}' | grep -E ':(8080|3080)$' | tr '\n' ' ')"
+    echo "proxy mode: $([ -f /etc/systemd/system/dsh-web.service.d/override.conf ] && echo "no-direct" || echo "yes")"
+    ;;
+  *) echo "usage: ai-mode [proxy|direct|status]" ;;
+esac

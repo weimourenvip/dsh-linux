@@ -1,0 +1,11 @@
+#!/bin/bash
+# 网络诊断（只读）
+case "${1:-all}" in
+  ping) ping -c "${3:-4}" "${2:?host}" ;;
+  dns) command -v dig >/dev/null && dig +short "${2:?name}" || getent hosts "${2:?name}" ;;
+  ports) ss -ltnp 2>/dev/null | head -n 30 ;;
+  route) ip route; echo; ip -br addr ;;
+  trace) command -v traceroute >/dev/null && traceroute -m 12 "${2:?host}" || echo "traceroute missing" ;;
+  all) ip -br addr; echo; ip route; echo; ss -ltn | head -n 15; echo; cat /etc/resolv.conf | head -n 5 ;;
+  *) echo "usage: netdiag all|ping <host>|dns <name>|ports|route|trace <host>" ;;
+esac

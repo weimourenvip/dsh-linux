@@ -1,0 +1,15 @@
+#!/bin/bash
+set -u
+. /usr/local/lib/mylinux/vm-lib.sh
+[ "$(id -u)" -eq 0 ] || exec sudo "$0" "$@"
+echo "=== guests ==="
+/usr/local/bin/vm-list
+echo ""
+printf "  stop <name> / delete <name> / empty=cancel: "; read -r CMD NAME
+case "${CMD:-}" in
+  stop) /usr/local/bin/vm-stop "$NAME" ;;
+  delete)
+    [ -n "$NAME" ] && { vm_running "$NAME" && /usr/local/bin/vm-stop "$NAME"; rm -f "$VM_DIR/$NAME".*; echo "deleted $NAME"; }
+    ;;
+  *) echo "  cancelled" ;;
+esac

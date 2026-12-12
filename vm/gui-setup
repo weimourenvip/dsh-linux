@@ -1,0 +1,59 @@
+#!/bin/bash
+# 启动图形化安装向导（仅 live 阶段；装完由 gui-teardown 移除）
+# 关键：带看门狗——X 起不来就退回 tty1 文本菜单，绝不留黑屏
+set -u
+[ "$(id -u)" -eq 0 ] || exec sudo "$0" "$@"
+
+abort_to_text() {
+  echo "" > /dev/console 2>/dev/null || true
+  echo "  [GUI] $1" > /dev/console 2>/dev/null || true
+  echo "  [GUI] falling back to text menu on tty1" > /dev/console 2>/dev/null || true
+  pkill -9 -x Xorg 2>/dev/null || true
+  sleep 1
+  chvt 1 2>/dev/null || true
+  exit 1
+}
+
+command -v Xorg >/dev/null || abort_to_text "Xorg not installed"
+command -v python3 >/dev/null || abort_to_text "python3 missing"
+
+export DISPLAY=:0
+mkdir -p /var/log
+
+# 后台起 X（只起服务器，客户端随后单独起，便于判断 X 是否就绪）
+Xorg :0 vt7 -nolisten tcp -noreset > /var/log/mylinux-xorg.log 2>&1 &
+XPID=$!
+
+READY=0
+for i in $(seq 1 25); do
+  sleep 1
+  if command -v xdpyinfo >/dev/null; then
+    xdpyinfo -display :0 >/dev/null 2>&1 && { READY=1; break; }
+  else
+    # 没有 xdpyinfo 时用 socket 存在性判断
+    [ -e /tmp/.X11-unix/X0 ] && { READY=1; break; }
+  fi
+  kill -0 "$XPID" 2>/dev/null || break
+done
+
+if [ "$READY" -ne 1 ]; then
+  abort_to_text "X server did not become ready in 25s (see /var/log/mylinux-xorg.log)"
+fi
+
+# 把桌面底色刷成纯色，四周不留 X 默认织纹
+command -v xsetroot >/dev/null && xsetroot -solid "#1b1f27" 2>/dev/null || true
+
+# 裸 Xorg 没有窗口管理器，窗口会贴在左上角；有 matchbox 就起一个（无标题栏的 kiosk WM）
+if command -v matchbox-window-manager >/dev/null; then
+  matchbox-window-manager -use_titlebar no >/dev/null 2>&1 &
+  sleep 1
+  echo "  [GUI] window manager: matchbox" > /dev/console 2>/dev/null || true
+fi
+
+echo "  [GUI] X ready, starting setup wizard" > /dev/console 2>/dev/null || true
+/usr/local/bin/setup-wizard >> /var/log/mylinux-gui.log 2>&1 || true
+
+# 向导退出：回文本菜单
+pkill -x Xorg 2>/dev/null || true
+sleep 1
+chvt 1 2>/dev/null || true

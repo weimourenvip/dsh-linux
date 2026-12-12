@@ -1,0 +1,181 @@
+#!/bin/bash
+# mylinux-trim — 首次启动按本机实际硬件精简模块/固件/文档（约省 1GB）
+#   激进模式：net/gpu 只留本机在用的 + 少量备用；删除前先 staging，验证失败自动回滚
+set -uo pipefail
+[ "$(id -u)" -eq 0 ] || exec sudo "$0" "$@"
+
+KVER=$(ls /lib/modules | head -n1)
+MROOT=/lib/modules/$KVER
+STAGE=/var/tmp/mylinux-trim-stage
+REPORT=/var/lib/mylinux/trim-report.txt
+DELETED_LIST=/var/tmp/mylinux-trim-deleted.txt
+: > "$DELETED_LIST"
+MARK=/var/lib/mylinux/.trim-done
+DRY=${MYLINUX_TRIM_DRY:-0}
+
+[ -f "$MARK" ] && { echo "already trimmed ($MARK exists)"; exit 0; }
+
+# live 环境不精简：根是只读 squashfs + overlay，搬文件会吃光内存
+if [ -e /run/live ] || [ -e /run/mylinux-live ]; then
+  echo "live environment detected - skipping trim"
+  exit 0
+fi
+
+# 只在已安装系统上跑（/ 是真实块设备）
+if findmnt -no FSTYPE / 2>/dev/null | grep -qx overlay; then
+  echo "overlay root - skipping trim"
+  exit 0
+fi
+mkdir -p "$STAGE" "$(dirname "$REPORT")"
+: > "$REPORT"
+say() { printf "%s\n" "$*" | tee -a "$REPORT"; }
+
+say "=== MyLinux trim started $(date -Is) kernel=$KVER dry=$DRY ==="
+size_before_mod=$(du -sm /lib/modules | cut -f1)
+size_before_fw=$(du -sm /lib/firmware | cut -f1)
+
+# ---- 本机在用驱动（pci + usb + 已加载），统一成连字符形式 ----
+present=$( {
+  for d in /sys/bus/pci/devices/*/driver /sys/bus/usb/devices/*/driver /sys/bus/platform/devices/*/driver; do
+    [ -e "$d" ] && basename "$(readlink -f "$d")"
+  done
+  lsmod | tail -n +2 | awk "{print \$1}"
+} | tr "_" "-" | sort -u )
+say "drivers in use: $(echo "$present" | wc -l)"
+
+stage_move() {
+  local p="$1"
+  [ -e "$p" ] || return 0
+  local rel="${p#$MROOT/}"
+  mkdir -p "$STAGE/$(dirname "$rel")"
+  if [ "$DRY" = "1" ]; then
+    say "  would remove $rel ($(du -sm "$p" 2>/dev/null | cut -f1)M)"
+    echo "would-remove $rel" >> "${DELETED_LIST:-/dev/null}"
+  else
+    mv "$p" "$STAGE/$rel" 2>/dev/null || true
+    echo "removed $rel" >> "${DELETED_LIST:-/dev/null}"
+  fi
+}
+
+# ---- 1) 永远用不到的整类 ----
+PRUNE="drivers/media drivers/infiniband drivers/iio drivers/comedi drivers/staging \
+       drivers/mtd drivers/nfc drivers/uwb drivers/isdn drivers/hamradio drivers/parport \
+       drivers/pcmcia drivers/s390 drivers/accessibility drivers/android drivers/gnss \
+       drivers/slimbus drivers/soundwire drivers/xtensa drivers/interconnect drivers/counter \
+       drivers/dca drivers/dio drivers/fpga drivers/hsi drivers/ipack drivers/mailbox \
+       drivers/memory drivers/mux drivers/nvmem drivers/perf drivers/powercap \
+       drivers/remoteproc drivers/reset drivers/rpmsg drivers/soc drivers/ufs drivers/vme \
+       drivers/w1 drivers/greybus drivers/wwan drivers/usb/gadget"
+say "--- phase 1: unused driver classes"
+for d in $PRUNE; do stage_move "$MROOT/kernel/$d"; done
+
+# ---- 2) GPU：只留在用厂商 ----
+say "--- phase 2: gpu vendors"
+for pair in "amd:amdgpu radeon" "nouveau:nouveau" "i915:i915" "vmwgfx:vmwgfx"; do
+  vendor=${pair%%:*}
+  mods=${pair#*:}
+  keep=0
+  for m in $mods; do echo "$present" | grep -qx "$m" && keep=1; done
+  if [ "$keep" = "0" ]; then stage_move "$MROOT/kernel/drivers/gpu/drm/$vendor"; fi
+done
+
+# ---- 3) net：只处理 ethernet，且必须【递归】判断；wireless 一律保留 ----
+#
+# 惨痛教训（2026-12-12 真机事故）：
+#   旧实现用非递归的 "$d"*.ko* 判断厂商目录是否在用，而现代内核把 .ko 放在
+#   vendor/子目录/ 里（如 wireless/intel/iwlwifi/iwlwifi.ko、ethernet/intel/e1000e/e1000e.ko）。
+#   扫描 wireless/intel/ 时一个 .ko 都找不到 → 判定"不在用" → 整目录移走 →
+#   iwlwifi 从磁盘消失。机器当次还能用（模块已在内存），重启后彻底没网，
+#   只能从 ISO 里把 .ko 捞回来或重装。
+#
+# 因此现在：
+#   1. wireless 整棵树不碰（无线是唯一的联网手段，省几十 MB 不值这个风险）
+#   2. ethernet 用 find 递归判断；目录里找不到任何 .ko 时也【不动】
+say "--- phase 3: net (wireless kept unconditionally)"
+for d in "$MROOT/kernel/drivers/net/ethernet"/*/; do
+  [ -d "$d" ] || continue
+  vendor=$(basename "$d")
+  nko=$(find "$d" -name "*.ko*" 2>/dev/null | wc -l)
+  if [ "$nko" -eq 0 ]; then
+    say "  keep ethernet/$vendor (no .ko inside, refuse to guess)"
+    continue
+  fi
+  used=0
+  while IFS= read -r f; do
+    n=$(basename "$f"); n=${n%%.ko*}; n=${n//_/-}
+    if echo "$present" | grep -qx "$n"; then used=1; break; fi
+  done < <(find "$d" -name "*.ko*" 2>/dev/null)
+  if [ "$used" = "1" ]; then
+    say "  keep ethernet/$vendor ($nko modules, in use)"
+  else
+    stage_move "$d"
+  fi
+done
+# ---- 4) 安全验证：关键模块仍可解析，否则整体回滚 ----
+if [ "$DRY" = "0" ]; then
+  say "--- phase 4: verify critical modules"
+  depmod -a "$KVER" 2>/dev/null
+  CRIT="ahci nvme usb-storage uas sd-mod ext4 xfs btrfs vfat exfat overlay squashfs loop dm-crypt dm-mod virtio-blk virtio-pci virtio-net e1000e r8169 xhci-pci ehci-pci i915 amdgpu hwmon coretemp"
+  fail=0
+  for m in $CRIT; do
+    if ! modprobe -S "$KVER" -n "$m" >/dev/null 2>&1; then
+      say "  CRITICAL: $m no longer resolvable"
+      fail=1
+    fi
+  done
+  if [ "$fail" = "1" ]; then
+    say "  !! verification failed — restoring everything"
+    cp -a "$STAGE"/. "$MROOT"/ 2>/dev/null || true
+    rm -rf "$STAGE"
+    depmod -a "$KVER" 2>/dev/null
+    say "=== aborted, nothing removed ==="
+    exit 1
+  fi
+  say "  all critical modules resolve"
+fi
+
+# ---- 5) 固件：只留被保留模块引用的 + microcode ----
+say "--- phase 5: firmware"
+FWKEEP=/var/tmp/mylinux-fw-keep.txt
+: > "$FWKEEP"
+for f in $(find "$MROOT" -name "*.ko*" 2>/dev/null); do
+  modinfo -F firmware "$f" 2>/dev/null
+done | sort -u > "$FWKEEP"
+say "  firmware referenced by kept modules: $(wc -l < "$FWKEEP")"
+
+if [ "$DRY" = "0" ]; then
+  mkdir -p "$STAGE/firmware"
+  ( cd /lib/firmware && find . -type f 2>/dev/null ) | sed "s|^\./||" | while read -r rel; do
+    case "$rel" in
+      *ucode*) continue ;;
+    esac
+    if ! grep -qxF "$rel" "$FWKEEP" && ! grep -qF "/$rel" "$FWKEEP"; then
+      mkdir -p "$STAGE/firmware/$(dirname "$rel")" 2>/dev/null
+      mv "/lib/firmware/$rel" "$STAGE/firmware/$rel" 2>/dev/null || true
+    fi
+  done
+  find /lib/firmware -mindepth 1 -type d -empty -delete 2>/dev/null || true
+fi
+
+# ---- 6) 文档 / man / locale ----
+say "--- phase 6: docs, man, locale"
+if [ "$DRY" = "0" ]; then
+  rm -rf /usr/share/doc/* /usr/share/man/* 2>/dev/null || true
+  find /usr/share/locale -mindepth 1 -maxdepth 1 -type d \
+    ! -name "zh_CN" ! -name "zh_TW" ! -name "zh" ! -name "en*" -exec rm -rf {} + 2>/dev/null || true
+fi
+
+# ---- 7) 收尾 ----
+if [ "$DRY" = "0" ]; then
+  rm -rf "$STAGE"
+  depmod -a "$KVER" 2>/dev/null
+  touch "$MARK"
+fi
+
+size_after_mod=$(du -sm /lib/modules | cut -f1)
+size_after_fw=$(du -sm /lib/firmware | cut -f1)
+say "modules: ${size_before_mod}M -> ${size_after_mod}M   firmware: ${size_before_fw}M -> ${size_after_fw}M"
+{ echo "--- removed paths ($(wc -l < "$DELETED_LIST") entries)"; cat "$DELETED_LIST"; } >> "$REPORT" 2>/dev/null || true
+say "=== done $(date -Is) ==="
+echo ""
+echo "report: $REPORT"

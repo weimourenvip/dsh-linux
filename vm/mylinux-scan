@@ -1,0 +1,63 @@
+#!/bin/bash
+# scan —— 受控的文件扫描（机械盘友好）。AI 与人都该用它代替裸 find。
+#
+#   scan <范围> [find 参数...]     列文件（输出上限 200 行，超时 180 秒）
+#   scan -count <范围> [参数...]   只数数量（不打印内容，避免灌满上下文）
+#
+# 内建纪律：ionice -c3（空闲 IO）+ nice -n19（低 CPU）+ timeout + -xdev（不跨分区）
+# 环境变量：SCAN_MAXLINES（默认 200）SCAN_TIMEOUT（默认 180）
+set -uo pipefail
+MAXLINES=${SCAN_MAXLINES:-200}
+TMO=${SCAN_TIMEOUT:-180}
+
+COUNT=0
+[ "${1:-}" = "-count" ] && { COUNT=1; shift; }
+SCOPE=${1:-}
+[ $# -gt 0 ] && shift || true
+
+if [ -z "$SCOPE" ]; then
+  sed -n "2,9p" "$0"; exit 1
+fi
+if [ ! -e "$SCOPE" ]; then
+  echo "scan: 路径不存在: $SCOPE" >&2; exit 1
+fi
+
+REAL=$(readlink -f "$SCOPE")
+case "$REAL" in
+  /|/proc|/sys|/dev|/run|/proc/*|/sys/*|/dev/*|/run/*)
+    echo "scan: 拒绝扫描 $REAL" >&2
+    echo "  作用域太大或属于伪文件系统。请缩小目录，或加 -maxdepth N。" >&2
+    echo "  查文件位置用: locate <名字>     看目录占用用: du -d1 -h <目录>" >&2
+    exit 2 ;;
+esac
+
+# 判断范围规模：目录条目超过阈值时提示（用 stat 的 link count 估算，零 IO）
+if [ -d "$REAL" ]; then
+  entries=$(stat -c %h "$REAL" 2>/dev/null || echo 0)
+  if [ "$entries" -gt 5000 ] && ! printf "%s" "$*" | grep -q -- "-maxdepth"; then
+    echo "scan: 注意 $REAL 下条目很多（约 $entries），建议加 -maxdepth 2 或收窄子目录" >&2
+  fi
+fi
+
+run() { ionice -c3 nice -n19 timeout "$TMO" find "$REAL" -xdev "$@"; }
+
+if [ "$COUNT" -eq 1 ]; then
+  n=$(run "$@" -print 2>/dev/null | wc -l)
+  rc=$?
+  echo "命中 $n 项（范围: $REAL）"
+  [ "$rc" -eq 124 ] && echo "scan: 达到 ${TMO}s 超时，结果不完整" >&2
+  exit 0
+fi
+
+out=$(run "$@" -print 2>/dev/null | head -n $((MAXLINES + 1)))
+rc=$?
+lines=$(printf "%s\n" "$out" | grep -c . || true)
+if [ "$lines" -gt "$MAXLINES" ]; then
+  printf "%s\n" "$out" | head -n "$MAXLINES"
+  echo "..."
+  echo "scan: 输出已截断（上限 ${MAXLINES} 行）。用 scan -count 先看数量，或用 -name/-maxdepth 收窄。" >&2
+else
+  printf "%s\n" "$out" | grep . || echo "（没有匹配项）"
+fi
+[ "$rc" -eq 124 ] && echo "scan: 达到 ${TMO}s 超时，结果不完整" >&2
+exit 0

@@ -1,0 +1,16 @@
+[Unit]
+Description=MyLinux graphical setup (live only)
+After=systemd-user-sessions.service NetworkManager.service
+Wants=NetworkManager.service
+Conflicts=getty@tty7.service
+
+[Service]
+Type=simple
+User=root
+ExecStart=/usr/local/bin/mylinux-setup-autostart
+Restart=no
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

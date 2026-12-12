@@ -1,0 +1,14 @@
+#!/bin/bash
+# 软件包（只在 full 模式允许写）
+MODE=$(cat /etc/mylinux/mode 2>/dev/null || echo normal)
+case "${1:-list}" in
+  list) dpkg-query -W -f="${Package} ${Version}\n" | sort | head -n "${2:-40}" ;;
+  search) apt-cache search "${2:?keyword}" | head -n 20 ;;
+  info) apt-cache show "${2:?pkg}" | head -n 20 ;;
+  install|remove)
+    [ "$MODE" = full ] || { echo "denied: requires full mode (cap mode full)"; exit 3; }
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get "$1" -y "${2:?pkg}" 2>&1 | tail -n 10 ;;
+  update) [ "$MODE" = full ] || { echo "denied: requires full mode"; exit 3; }; apt-get update 2>&1 | tail -n 5 ;;
+  *) echo "usage: pkg list [n]|search <kw>|info <pkg>|install <pkg>|remove <pkg>|update" ;;
+esac

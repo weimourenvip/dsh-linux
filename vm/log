@@ -1,0 +1,9 @@
+#!/bin/bash
+# 日志检索
+case "${1:-tail}" in
+  tail) journalctl -n "${2:-50}" --no-pager ;;
+  unit) journalctl -u "${2:?unit}" -n "${3:-50}" --no-pager ;;
+  grep) journalctl --no-pager -n 2000 | grep -i -- "${2:?pattern}" | tail -n 30 ;;
+  boot) journalctl -b -p err --no-pager | tail -n 40 ;;
+  *) echo "usage: log tail [n]|unit <unit> [n]|grep <pattern>|boot" ;;
+esac

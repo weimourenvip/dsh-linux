@@ -1,0 +1,15 @@
+[Unit]
+Description=Restore saved network connections from data partition
+# 必须在 NetworkManager 之前，且不依赖 multi-user（规则 19：避免排序环）
+DefaultDependencies=no
+After=systemd-udev-settle.service local-fs.target
+Before=NetworkManager.service
+Wants=systemd-udev-settle.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/mylinux-net-persist restore
+
+[Install]
+WantedBy=multi-user.target

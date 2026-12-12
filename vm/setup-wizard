@@ -1,0 +1,233 @@
+#!/usr/bin/env python3
+"""MyLinux setup wizard (GTK3, setup-only: removed from the installed system)."""
+import gi, os, re, subprocess, threading, tempfile
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, GLib, Gdk
+
+INSTALLER = "/usr/local/lib/mylinux/install.sh"
+
+def sh(cmd):
+    try:
+        return subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=20).stdout.strip()
+    except Exception:
+        return ""
+
+def disks():
+    out = sh("lsblk -dn -o NAME,SIZE,MODEL")
+    res = []
+    for line in out.splitlines():
+        p = line.split(None, 2)
+        if not p or re.match(r"^(loop|sr|zram|ram)", p[0]):
+            continue
+        dev = "/dev/" + p[0]
+        model = p[2].strip() if len(p) > 2 else "unknown"
+        flag = "  [HAS MYLINUX - will reinstall]" if sh(f"sgdisk -p {dev} 2>/dev/null | grep -i MYLINUX") else ""
+        res.append((dev, p[1] if len(p) > 1 else "?", model + flag))
+    return res
+
+def wifi_list():
+    out = sh("nmcli -t -f SSID device wifi list 2>/dev/null")
+    seen, res = set(), []
+    for s in out.splitlines():
+        s = s.strip()
+        if s and s not in seen:
+            seen.add(s); res.append(s)
+    return res[:20]
+
+class Wizard(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="MyLinux Setup")
+        # 按屏幕分辨率自适应，并居中显示
+        try:
+            disp = Gdk.Display.get_default()
+            mon = None
+            if hasattr(disp, "get_primary_monitor"):
+                mon = disp.get_primary_monitor()
+            if mon is None and disp.get_n_monitors() > 0:
+                mon = disp.get_monitor(0)
+            geo = mon.get_geometry() if mon else None
+            sw, sh = (geo.width, geo.height) if geo else (1280, 800)
+        except Exception:
+            sw, sh = 1280, 800
+        win_w = max(720, min(1040, sw - 80))
+        win_h = max(560, min(900, sh - 80))
+        self.set_default_size(win_w, win_h)
+        self.set_position(Gtk.WindowPosition.CENTER)
+        # 没有窗口管理器时 set_position 不生效，显式算坐标挪过去
+        try:
+            self.move(max(0, (sw - win_w) // 2), max(0, (sh - win_h) // 2))
+        except Exception:
+            pass
+        self.set_border_width(12)
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        self.add(outer)
+
+        title = Gtk.Label()
+        title.set_markup("<big><b>MyLinux base system - setup</b></big>")
+        title.set_xalign(0)
+        outer.pack_start(title, False, False, 0)
+
+        grid = Gtk.Grid(column_spacing=10, row_spacing=6)
+        outer.pack_start(grid, False, False, 0)
+        r = 0
+
+        grid.attach(Gtk.Label(label="Target disk:", xalign=0), 0, r, 1, 1)
+        self.disk = Gtk.ComboBoxText()
+        self.disk_data = disks()
+        for dev, size, model in self.disk_data:
+            self.disk.append_text(f"{dev}   {size}   {model}")
+        if self.disk_data:
+            self.disk.set_active(0)
+        grid.attach(self.disk, 1, r, 2, 1); r += 1
+
+        grid.attach(Gtk.Label(label="Base (/) size GB:", xalign=0), 0, r, 1, 1)
+        self.base = Gtk.SpinButton.new_with_range(8, 512, 1); self.base.set_value(30)
+        grid.attach(self.base, 1, r, 1, 1)
+        grid.attach(Gtk.Label(label="Data (guests) = rest of disk", xalign=0), 2, r, 1, 1); r += 1
+
+        grid.attach(Gtk.Label(label="Swap GB:", xalign=0), 0, r, 1, 1)
+        self.swap = Gtk.SpinButton.new_with_range(0, 64, 1); self.swap.set_value(4)
+        grid.attach(self.swap, 1, r, 1, 1)
+        grid.attach(Gtk.Label(label="0 = no swap", xalign=0), 2, r, 1, 1); r += 1
+
+        grid.attach(Gtk.Label(label="Boot mode:", xalign=0), 0, r, 1, 1)
+        self.bootmode = Gtk.ComboBoxText()
+        self.bootmode.append_text("UEFI + Legacy (both) - recommended")
+        self.bootmode.append_text("UEFI only")
+        self.bootmode.append_text("Legacy BIOS only")
+        self.bootmode.set_active(0)
+        grid.attach(self.bootmode, 1, r, 2, 1); r += 1
+
+        grid.attach(Gtk.Label(label="WiFi (optional):", xalign=0), 0, r, 1, 1)
+        self.ssid = Gtk.ComboBoxText()
+        for s in wifi_list():
+            self.ssid.append_text(s)
+        grid.attach(self.ssid, 1, r, 1, 1)
+        b = Gtk.Button(label="Rescan")
+        b.connect("clicked", self.on_rescan)
+        grid.attach(b, 2, r, 1, 1); r += 1
+
+        grid.attach(Gtk.Label(label="WiFi password:", xalign=0), 0, r, 1, 1)
+        self.pw = Gtk.Entry(); self.pw.set_visibility(False)
+        grid.attach(self.pw, 1, r, 2, 1); r += 1
+
+        grid.attach(Gtk.Label(label="AI API key (optional):", xalign=0), 0, r, 1, 1)
+        self.key = Gtk.Entry(); self.key.set_visibility(False)
+        grid.attach(self.key, 1, r, 2, 1); r += 1
+
+        outer.pack_start(Gtk.Separator(), False, False, 4)
+        warn = Gtk.Label()
+        warn.set_markup("<span foreground=\"#b00\"><b>All data on the selected disk will be erased.</b></span>")
+        warn.set_xalign(0)
+        outer.pack_start(warn, False, False, 0)
+
+        hb = Gtk.Box(spacing=8)
+        self.go = Gtk.Button(label="Install")
+        self.go.connect("clicked", self.on_install)
+        q = Gtk.Button(label="Quit")
+        q.connect("clicked", lambda *_: Gtk.main_quit())
+        hb.pack_end(q, False, False, 0)
+        hb.pack_end(self.go, False, False, 0)
+        outer.pack_start(hb, False, False, 0)
+
+        sw = Gtk.ScrolledWindow(); sw.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
+        self.log = Gtk.TextView(); self.log.set_editable(False); self.log.set_monospace(True)
+        sw.add(self.log)
+        outer.pack_start(sw, True, True, 0)
+
+    def ask_reinstall(self, dev):
+        """盘上已有底座时弹确认框；返回 (ok, keep_data)"""
+        dlg = Gtk.MessageDialog(transient_for=self, modal=True,
+                                message_type=Gtk.MessageType.WARNING,
+                                buttons=Gtk.ButtonsType.OK_CANCEL,
+                                text=f"{dev} already contains a MyLinux base")
+        dlg.format_secondary_text(
+            "Reinstalling will erase the base system and its configuration.\n"
+            "Guest images can be kept if you tick the box below.")
+        area = dlg.get_message_area()
+        keep = Gtk.CheckButton(label="Keep guest data partition (VMs survive)")
+        keep.set_active(True)
+        keep.show()
+        area.pack_start(keep, False, False, 0)
+        resp = dlg.run()
+        kv = keep.get_active()
+        dlg.destroy()
+        return (resp == Gtk.ResponseType.OK, kv)
+
+    def on_rescan(self, *_):
+        self.ssid.remove_all()
+        for s in wifi_list():
+            self.ssid.append_text(s)
+
+    def logline(self, text):
+        buf = self.log.get_buffer()
+        buf.insert(buf.get_end_iter(), text + "\n")
+        self.log.scroll_to_iter(buf.get_end_iter(), 0, False, 0, 0)
+
+    def on_install(self, *_):
+        if not self.disk_data:
+            self.logline("!! no disk selected"); return
+        idx = self.disk.get_active()
+        dev = self.disk_data[idx][0]
+        has_base = "HAS MYLINUX" in self.disk_data[idx][2]
+        keep_data = False
+        if has_base:
+            ok, keep_data = self.ask_reinstall(dev)
+            if not ok:
+                self.logline("!! reinstall cancelled (nothing changed)")
+                return
+            self.logline(f"== reinstalling on {dev}  keep_guest_data={keep_data}")
+        ans = tempfile.NamedTemporaryFile("w", suffix=".conf", delete=False)
+        ans.write(f'TARGET_DISK="{dev}"\n')
+        ans.write("PLAN=3\n")
+        ans.write("ESP_MB=512\nBIOS_MB=2\n")
+        ans.write(f"SWAP_MB={int(self.swap.get_value())*1024}\n")
+        ans.write(f"BASE_MB={int(self.base.get_value())*1024}\n")
+        ans.write("DATA_MB=0\n")
+        bm = {0: "both", 1: "uefi", 2: "bios"}.get(self.bootmode.get_active(), "both")
+        ans.write(f"BOOT_MODE={bm}\n")
+        ans.write(f'CONFIRM="erase {dev}"\n')
+        if has_base:
+            ans.write("FORCE=1\n")
+            ans.write(f"KEEP_DATA={1 if keep_data else 0}\n")
+        ans.close()
+        ssid = self.ssid.get_active_text() or ""
+        pw = self.pw.get_text() or ""
+        key = self.key.get_text() or ""
+        self.go.set_sensitive(False)
+        self.logline(f"== installing to {dev} (answers: {ans.name})")
+        threading.Thread(target=self.run_install, args=(ans.name, ssid, pw, key), daemon=True).start()
+
+    def run_install(self, ansfile, ssid, pw, key):
+        # 先配网络（向导阶段可选）
+        if ssid:
+            GLib.idle_add(self.logline, f"== connecting WiFi {ssid}")
+            cmd = f'nmcli device wifi connect "{ssid}"' + (f' password "{pw}"' if pw else "")
+            subprocess.run(cmd, shell=True, capture_output=True)
+        if key:
+            os.makedirs("/etc/mylinux", exist_ok=True)
+            with open("/etc/mylinux/ai-key.conf", "w") as f:
+                f.write(f"DSH_API_KEY={key}\n")
+            GLib.idle_add(self.logline, "== API key stored")
+        p = subprocess.Popen(["bash", INSTALLER, "--answers", ansfile, "--yes"],
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+        for line in p.stdout:
+            GLib.idle_add(self.logline, line.rstrip())
+        rc = p.wait()
+        GLib.idle_add(self.logline, f"== installer exited rc={rc}")
+        if rc == 0:
+            GLib.idle_add(self.logline, "== install OK - shutting down GUI")
+            subprocess.run("sleep 2; /usr/local/bin/gui-teardown --reboot", shell=True)
+        else:
+            GLib.idle_add(self.go.set_sensitive, True)
+
+def main():
+    if os.geteuid() != 0:
+        os.execvp("sudo", ["sudo", "-E", __file__])
+    w = Wizard()
+    w.connect("destroy", Gtk.main_quit)
+    w.show_all()
+    Gtk.main()
+
+if __name__ == "__main__":
+    main()

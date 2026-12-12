@@ -1,0 +1,9 @@
+#!/bin/bash
+# 磁盘信息（只读）
+case "${1:-list}" in
+  list) lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINT,MODEL ;;
+  smart) command -v smartctl >/dev/null && smartctl -a "${2:?dev}" | head -n 25 || echo "smartmontools missing" ;;
+  usage) df -hT | grep -vE "tmpfs|overlay" ;;
+  io) command -v iostat >/dev/null && iostat -x 1 2 | tail -n 20 || cat /proc/diskstats | head -n 10 ;;
+  *) echo "usage: disk list|smart <dev>|usage|io" ;;
+esac

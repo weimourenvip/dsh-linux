@@ -1,0 +1,18 @@
+#!/bin/bash
+# 创建并启动一台虚拟机
+# 用法: vm-new <名字> [内存MB] [CPU数] [磁盘GB]
+set -e
+NAME="${1:-guest1}"; MEM="${2:-2048}"; CPUS="${3:-2}"; DISK="${4:-20}"
+case "$NAME" in
+  -*|--*) echo "usage: vm-new <name> [mem] [cpus] [disk-GB]"; exit 2 ;;
+  *[!A-Za-z0-9._-]*) echo "invalid guest name: $NAME"; exit 2 ;;
+esac
+BASE=/var/lib/mylinux/vms
+mkdir -p "$BASE"
+[ -f "$BASE/$NAME.qcow2" ] || qemu-img create -f qcow2 "$BASE/$NAME.qcow2" "${DISK}G" >/dev/null
+exec qemu-system-x86_64 -name "$NAME" -m "$MEM" -smp "$CPUS" \
+  -drive file="$BASE/$NAME.qcow2",if=virtio,format=qcow2 \
+  -netdev user,id=n0 -device virtio-net-pci,netdev=n0 \
+  -display none -daemonize -pidfile "$BASE/$NAME.pid" \
+  -boot order=c
+echo "started $NAME (pid $(cat $BASE/$NAME.pid 2>/dev/null))"

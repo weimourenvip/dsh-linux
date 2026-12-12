@@ -1,0 +1,4 @@
+#!/bin/bash
+# 打印 DSH Web 访问地址（直连 8080，任意 token 均可）
+IP=$(ip -4 -o addr show scope global 2>/dev/null | awk "{print \$4}" | cut -d/ -f1 | grep -v "^127\\." | head -n1)
+echo "http://${IP:-127.0.0.1}:8080/?token=mylinux"

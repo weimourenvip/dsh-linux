@@ -1,0 +1,96 @@
+# 说明：这里必须写 modprobe 认的名字（连字符），写成下划线会静默失效
+# storage core
+sd_mod
+sr_mod
+sg
+md-mod
+dm-mod
+dm-crypt
+dm-raid
+# nvme / vmd
+nvme
+nvme-core
+vmd
+# sata / pata（ata_piix、ahci 是内建）
+ata_generic
+acard-ahci
+sata_nv
+sata_sil
+sata_sil24
+sata_via
+sata_sis
+sata_svw
+sata_uli
+sata_vsc
+sata_promise
+sata_mv
+sata_qstor
+sata_sx4
+pata_atiixp
+pata_amd
+pata_via
+pata_sis
+pata_jmicron
+pata_marvell
+pata_sch
+pata_serverworks
+pata_netcell
+pata_rdc
+pata_ali
+pata_artop
+# scsi / raid 控制器
+mptspi
+mptsas
+mpt3sas
+megaraid
+megaraid_mbox
+megaraid_sas
+aacraid
+hpsa
+smartpqi
+isci
+pm80xx
+mvsas
+arcmsr
+hptiop
+sym53c8xx
+BusLogic
+aic7xxx
+aic79xx
+3w-9xxx
+3w-sas
+3w-xxxx
+ips
+ipr
+mvumi
+mtip32xx
+snic
+stex
+# 虚拟化磁盘
+virtio_scsi
+vmw_pvscsi
+hv_storvsc
+xen-blkfront
+# usb（连字符！）
+usb-storage
+usb-common
+uas
+xhci-pci
+xhci-hcd
+ehci-pci
+ohci-pci
+usbhid
+hid-generic
+# filesystems
+xfs
+btrfs
+f2fs
+ntfs3
+exfat
+nls_cp437
+nls_utf8
+nls_iso8859-1
+# network（NFS root 用）
+e1000
+e1000e
+r8169

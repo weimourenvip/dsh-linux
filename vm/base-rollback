@@ -1,0 +1,29 @@
+#!/bin/bash
+# 把最近一次快照写回根分区（也可直接在 GRUB 里选回滚项启动，不动盘）
+set -euo pipefail
+[ "$(id -u)" -eq 0 ] || exec sudo "$0" "$@"
+SNAP=/var/lib/mylinux/mylinux-prev.squashfs
+[ -f "$SNAP" ] || { echo "没有快照: $SNAP"; exit 1; }
+
+echo "快照: $SNAP  ($(du -h "$SNAP" | cut -f1), $(date -r "$SNAP" "+%Y-%m-%d %H:%M"))"
+[ "${1:-}" = "--apply" ] || {
+  echo ""
+  echo "两种回滚方式："
+  echo "  1) 重启后在 GRUB 菜单选 “MyLinux (rollback: snapshot ...)”  —— 不动盘，最安全"
+  echo "  2) 执行 $0 --apply  —— 把快照写回根分区（会覆盖当前系统）"
+  exit 0
+}
+
+MNT=$(mktemp -d)
+trap "umount $MNT 2>/dev/null || true; rmdir $MNT 2>/dev/null || true" EXIT
+mount -o loop,ro "$SNAP" "$MNT"
+[ -d "$MNT/usr" ] || { echo "快照内容异常"; exit 1; }
+echo "写回根分区 ..."
+rsync -aHAX --delete --numeric-ids \
+  --exclude=/proc --exclude=/sys --exclude=/dev --exclude=/run --exclude=/tmp \
+  --exclude=/mnt --exclude=/media --exclude=/boot/efi \
+  --exclude=/var/lib/mylinux --exclude=/etc/mylinux \
+  "$MNT/" /
+update-initramfs -u -k all 2>&1 | tail -n 2 || true
+update-grub 2>&1 | tail -n 3 || true
+echo "完成，请重启"

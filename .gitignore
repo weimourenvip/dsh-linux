@@ -1,0 +1,38 @@
+# ── 构建产物（1.13 GiB，绝不能进仓库）─────────────────────
+out/
+*.iso
+build-kit/*.iso
+
+# ── 源码快照（tar 包，由 SOURCE-MANIFEST.txt 代替）──────────
+source-snapshot/
+build-kit/*.tar.gz
+*.tgz
+
+# ── 本地工作区 / 临时文件 ─────────────────────────────────
+.tmp/
+*.log
+*.pyc
+__pycache__/
+node_modules/
+
+# ── 虚拟机镜像与测试产物 ──────────────────────────────────
+*.qcow2
+*.vmdk
+*.vdi
+test/*.img
+test/out/
+
+# ── 密钥与本地环境（永远别提交）───────────────────────────
+.ssh/
+.env
+*.key
+*.pem
+installer/install.conf
+
+# ── 编辑器 / 系统 ─────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini

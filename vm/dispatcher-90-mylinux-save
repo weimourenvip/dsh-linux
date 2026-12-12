@@ -1,0 +1,8 @@
+#!/bin/bash
+# NetworkManager dispatcher：接口 up 时把连接配置存到数据分区
+# 安装到 /etc/NetworkManager/dispatcher.d/90-mylinux-save
+IFACE="${1:-}"; ACTION="${2:-}"
+[ "$ACTION" = "up" ] || exit 0
+[ -x /usr/local/bin/mylinux-net-persist ] || exit 0
+/usr/local/bin/mylinux-net-persist save >/dev/null 2>&1 || true
+exit 0

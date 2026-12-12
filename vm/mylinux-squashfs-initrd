@@ -1,0 +1,43 @@
+#!/bin/bash
+# 构建"从 squashfs 快照启动"用的 initramfs（回滚用）
+#   输出: /boot/initrd-squashfs.img
+set -e
+[ "$(id -u)" -eq 0 ] || exec sudo "$0" "$@"
+KVER=$(ls /lib/modules | head -n1)
+OUT=/boot/initrd-squashfs.img
+INITSRC=/usr/local/lib/mylinux/init-squashfs
+BB=/bin/busybox
+
+[ -x "$BB" ] || { echo "busybox 缺失: $BB"; exit 1; }
+[ -f "$INITSRC" ] || { echo "init 脚本缺失: $INITSRC"; exit 1; }
+command -v zstd >/dev/null || echo "  [warn] 无 zstd，.ko.zst 可能无法解压"
+
+T=$(mktemp -d)
+trap "rm -rf $T" EXIT
+mkdir -p "$T"/{bin,sbin,proc,sys,dev,mnt,newroot,tmp,run,etc}
+cp "$BB" "$T/bin/busybox"
+for a in sh mount umount switch_root sleep cat echo ls blkid findfs modprobe mkdir mknod dmesg head tail grep cut sed tr find poweroff reboot cp mv rm ln; do
+  ln -sf busybox "$T/bin/$a"
+done
+cp "$INITSRC" "$T/init"
+chmod 755 "$T/init"
+
+# 只带需要的模块（解压成明文 .ko，busybox modprobe 不认 .ko.zst）
+for m in usb-common usbcore xhci-hcd xhci-pci ehci-hcd ehci-pci ohci-hcd ohci-pci \
+         uas usb-storage exfat fat vfat nls_utf8 nls_ascii nls_cp437 \
+         crc32c_generic libcrc32c squashfs overlay loop sd_mod ahci ata_generic virtio_blk virtio_pci; do
+  f=$(find "/lib/modules/$KVER" -name "$m.ko*" 2>/dev/null | head -n1)
+  [ -n "$f" ] || continue
+  rel=${f#/lib/modules/$KVER/}
+  dst="$T/lib/modules/$KVER/$(dirname "$rel")"
+  mkdir -p "$dst"
+  case "$f" in
+    *.zst) zstd -dqc "$f" > "$dst/$(basename "${f%.zst}")" 2>/dev/null || cp "$f" "$dst/" ;;
+    *.xz)  xz -dqc "$f"   > "$dst/$(basename "${f%.xz}")"  2>/dev/null || cp "$f" "$dst/" ;;
+    *)     cp "$f" "$dst/" ;;
+  esac
+done
+
+( cd "$T" && find . | "$BB" cpio -o -H newc 2>/dev/null | gzip -9 ) > "$OUT"
+chmod 644 "$OUT"
+echo "  已生成 $OUT ($(du -h "$OUT" | cut -f1))，内核 $KVER"
