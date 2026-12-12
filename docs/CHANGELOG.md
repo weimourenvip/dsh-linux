@@ -1,5 +1,66 @@
 # 变更记录
 
+### 开源收尾：CI + README 重写（2026-12-12 19:50）
+
+## ① CI：只做静态检查
+
+`.github/workflows/lint.yml`（ubuntu-latest，12 秒跑完）+ `scripts/lint.sh`（CI 与本地共用）。
+
+检查项：
+
+| 类别 | 内容 |
+|---|---|
+| 语法 | 89 个 shell（`bash -n`/`sh -n` 按 shebang）、10 个 python、3 个 `.mjs` |
+| 密钥 | 私钥块、`ghp_`/`sk-`/`AKIA` 前缀、`.ssh/` 是否被跟踪 |
+| 项目规则 | `losetup -D`、`pkill -f`、`mksquashfs` 缺 `-b 1M`、越界写 `/dev/console` |
+| 结构 | 必需文件、`config.env` 变量、钩子编号唯一 |
+
+**踩的四个坑（都是 lint 自己写错造成的假阳性）**：
+
+1. **扫了工作区而不是 git 跟踪文件** → `.tmp/` 里的临时脚本和本机 `.ssh/mylinux_ed25519` 全被当成违规。
+   改成 `git ls-files` 为准后一次清掉。
+2. **`vm/setup-wizard` 被当 shell 检查** → 它是 python 脚本。改成只对 `#!` 里含 bash/sh 的文件跑 `bash -n`。
+3. **`mksquashfs` 检查逐行扫** → 调用写成续行，`-b 1M` 在下一行，误判缺参数。
+   改成「文件里有调用就必须有 `-b 1M`」，并排除 `mksquashfs -version` 和依赖清单里的名字。
+4. **`losetup -D` / `pkill -f` 命中的全是文档**（规则条文本身）和 lint 自己的提示文字。改成排除 `*.md` 与自身。
+
+**顺带修的真问题**：`vm/dsh-web-run` 第 16 行在「拿不到 LAN IP」时无条件写 `/dev/console`，
+会盖住常驻 tty1 的菜单（违反规则 34）。改成有菜单在跑就走 journal：
+
+```bash
+[ -z "$IP" ] && {
+  if pgrep -f "/usr/local/bin/mylinux-menu" >/dev/null 2>&1; then
+    echo "dsh-web: no LAN IP, cannot bind" >&2
+  else
+    echo "dsh-web: no LAN IP, cannot bind" > /dev/console 2>/dev/null
+  fi
+  exit 1;
+}
+```
+
+## ② Windows 的 Python 桩把 163 MB 装进了仓库
+
+本地跑 lint 后仓库根多出一个 `Python/`：**163 MB / 2374 文件**。
+来源是 `C:\Program Files\WindowsApps\PythonSoftwareFoundation.PythonManager_*\python3.exe`——
+Python Install Manager 的桩，一被调用就往**当前目录**下载安装一整个 Python。
+
+处理：`/Python/` `/pymanager/` 加进 `.gitignore`；lint 里不再裸调 `python`，
+只认 `python3` 或显式 `LINT_PYTHON`；结构检查里加一条「仓库根出现运行时目录就报警」。
+
+## ③ README 重写为对外落地页
+
+原 README 开头是坏的（第一行是个错位的表格片段），且偏内部工作手册。重排为 14 节 / 464 行：
+
+```
+1 它是什么        2 它不是什么      3 快速开始（4 步）   4 架构
+5 构建            6 三个关键机制    7 定制速查          8 仓库结构
+9 故障对照       10 开发(lint)     11 已知限制         12 文档索引
+13 路线图        14 许可证
+```
+
+新增：CI 徽章、菜单 ASCII 示意、架构图、三条设计取舍（为什么模块全内建 / 为什么自己写 init / 为什么不用 nginx）、
+`vendor/` 第三方许可列表。原有技术章节（构建/机制/速查/故障）内容保留，只重编章节号。
+
 ### 开源：建 GitHub 仓库（2026-12-12 18:50）
 
 **https://github.com/weimourenvip/mylinux-base**（private，可随时转 public）

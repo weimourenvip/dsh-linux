@@ -1,10 +1,11 @@
 # MyLinux base system - source manifest
-# generated 2026-12-12T10:49:05.818Z
-# files: 258
+# generated 2026-12-12T11:50:46.496Z
+# files: 260
 
 ab38f6b768bb454c       253  .gitattributes
-d7d9b551deceaf9d      1047  .gitignore
-f15e237bb5965cf5     15229  AGENTS.md
+2ff953b48a8fe748       562  .github/workflows/lint.yml
+f0bdb1c56f9b3d70      1169  .gitignore
+efc2b7431b7d7903     15232  AGENTS.md
 ed12c5d9988e8e00        29  brand/issue
 7de7b469321a0ece       270  brand/os-release
 52829fc173ba7346      2902  build.sh
@@ -37,7 +38,7 @@ ea288dbd4095558a      2477  config.env
 b2123d436f30dcc3      3359  docs/AUDIT.md
 c357f9ae9cc87e1b     11728  docs/BACKLOG.md
 5d87ceef91ac3a5e      4044  docs/BUILD-KIT.md
-9f6d01d4ef5ea70a    101151  docs/CHANGELOG.md
+cc576875b4bc53dd    104326  docs/CHANGELOG.md
 e0d09d84cb09a1c6      4753  docs/COMPAT.md
 3bb9e873bb935756      2934  docs/OVERNIGHT.md
 542586e2ef5b00b2      3474  docs/PERMISSION-MAPPING.md
@@ -50,7 +51,7 @@ d54b4e49fc0e07aa     10352  docs/STATUS.md
 f8eb16ae40e3b1cc     18055  installer/install.sh
 05860d072d1044f7      2391  kernel/config-fragment
 d83607b11cadeff2      1026  kernel/initramfs-modules
-1141990721cca7b7      1066  LICENSE
+baa29a275e75de84      1069  LICENSE
 254e61e2fb0fce06      1321  live/grub-usb.cfg
 4e6288b858abf60f      1427  live/grub.cfg
 8fc80dd62458d273      7612  live/init
@@ -60,7 +61,7 @@ d05af30c439b34e0      3768  prompts/README.md
 e9690a1386582b82      7672  prompts/yuzu-chat-full.txt
 d38ab0986d8170a6      2056  prompts/yuzu-chat-short.md
 e49190fadd846001      1947  prompts/yuzu-chat-short.txt
-6e0be536d469aafa     15466  README.md
+dfdf240a1f7dd622     20641  README.md
 ef6a28bd09fb0720      2491  scripts/00-check-env.sh
 7783ce405daa7fa3      1804  scripts/10-bootstrap.sh
 70c0278a052f341a      4990  scripts/15-kernel.sh
@@ -74,10 +75,11 @@ ee1ed6871ef4bfbf      3258  scripts/autotest.sh
 8f8f026e3cf3df0b      2980  scripts/autotest3.sh
 0692ababd60683bf      1622  scripts/iso-volid.py
 d7e79c9c29c663af      2144  scripts/lib/common.sh
+13b0b0265f25da90      8203  scripts/lint.sh
 876df07a12bbacb7      4017  scripts/patch-plugin-lan.py
 a2fbd57d9c2e0aac      6632  scripts/probe-hardware.sh
 16039266f90ee75b      3272  scripts/rebuild-from-iso.sh
-b4fa55547e346a65     14624  SOURCE-MANIFEST.txt
+43f3c78df83ae2c8     14703  SOURCE-MANIFEST.txt
 95261099fc6b5fe4      5189  test/make-usb.sh
 85338fad2711a497      1898  test/qemu-test.sh
 8a736ecdde8806a1      1078  test/write-usb.sh
@@ -213,7 +215,7 @@ df7a672ad33f59b6      7865  vm/dsh-preset-i18n-patch.py
 8966c4285ac73e21       288  vm/dsh-proxy.service
 912b0110700e0a55       141  vm/dsh-proxy.timer
 4ba159a74aa814d7      1341  vm/dsh-site.conf
-96fc3b84fdfe8ead      1326  vm/dsh-web-run
+1f1ef38d070bb4b4      1583  vm/dsh-web-run
 6586247af44ee638       444  vm/dsh-web-site-default.conf
 7f183e06b354257b      4047  vm/dsh-web-start
 61286137cceabe94       350  vm/dsh-web.service
