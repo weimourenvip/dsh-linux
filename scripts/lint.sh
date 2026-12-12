@@ -132,8 +132,10 @@ if [ -n "$M" ]; then echo "$M" | head -n 5 | sed "s/^/      /"; warn "mksquashfs
 # 规则 34：服务不许写 /dev/console
 # 白名单：live/init（救援 shell 必须）、installer/*（装机阶段）、
 #         vm/dsh-web-run（写入前有 pgrep mylinux-menu 判断，菜单在跑就走 journal）、
-#         vm/dsh-web-start 与 vm/dsh-proxy-setup（已退休的 nginx 模式，08 钩子会删掉它）
-M=$(xargs -r grep -nI "/dev/console" 2>/dev/null < <(grep -v -x -e "$SELF" -e "live/init" -e "installer/install.sh" -e "installer/40_mylinux_rollback" -e "vm/dsh-proxy-setup" -e "vm/dsh-web-start" -e "vm/dsh-web-run" -e "chroot/06-ai-dsh.sh" -e "docs/CHANGELOG.md" -e "docs/ALL-IN-ONE.md" -e "AGENTS.md" -e "docs/SYSTEM.md" -e "docs/STATUS.md" "$FILES") \
+#         vm/dsh-web-start 与 vm/dsh-proxy-setup（已退休的 nginx 模式，08 钩子会删掉它）、
+#         vm/gui-setup（GUI 模式接管 tty1，写 console 符合预期）；
+#         *.md 不扫（文档里会引用这条规则本身）
+M=$(xargs -r grep -nI "/dev/console" 2>/dev/null < <(grep -v -x -e "$SELF" -e "live/init" -e "installer/install.sh" -e "installer/40_mylinux_rollback" -e "vm/dsh-proxy-setup" -e "vm/dsh-web-start" -e "vm/dsh-web-run" -e "vm/gui-setup" -e "chroot/06-ai-dsh.sh" "$FILES" | grep -v "\.md$") \
     | grep -v ":[0-9]*: *#" || true)
 if [ -n "$M" ]; then echo "$M" | head -n 5 | sed "s/^/      /"; warn "有服务写 /dev/console（规则 34：会和 tty1 菜单互相覆盖）"; else ok "无越界写 /dev/console"; fi
 
