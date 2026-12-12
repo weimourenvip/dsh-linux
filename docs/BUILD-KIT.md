@@ -6,7 +6,7 @@
 
 ## 1. 为什么会丢
 
-安装器会重建 `MYLINUX-DATA`（sda5），所以这些全清空：
+安装器会重建 `DSH-DATA`（sda5），所以这些全清空：
 
 | 路径 | 内容 |
 |---|---|
@@ -37,7 +37,7 @@ E:\e\wwwroot\linux底座系统\build-kit\
   pull-iso.py                           把新 ISO 拉回本地
   README.md                             速查
   mylinux-source-YYYYMMDD-HHMM.tar.gz   完整源码
-  mylinux-1.0-amd64-grub.iso            当前 ISO（**重建的输入**）
+  dsh-linux-1.0-amd64-grub.iso            当前 ISO（**重建的输入**）
   SOURCE-MANIFEST.txt                   每个文件的 sha256 前16位 + 大小
   ──────────────────────────────────
   合计约 1.13 GiB
@@ -113,9 +113,9 @@ MYLINUX_HOST=192.168.0.101 MYLINUX_USER=demo MYLINUX_PASS=demo python restore-bu
 $ python restore-build.py --check
 == MyLinux build-kit ==
   source : mylinux-source-20261205-1040.tar.gz
-  ISO    : mylinux-1.0-amd64-grub.iso
+  ISO    : dsh-linux-1.0-amd64-grub.iso
   target : demo@192.168.0.100
-  remote : mylinux / MyLinux 1.0 (base) / 1000
+  remote : mylinux / DSH Linux 1.0 (base) / 1000
   disks  : loop0 2.7G  sda 465.8G sata
 check mode: connectivity OK, nothing changed
 ```

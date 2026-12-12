@@ -1,19 +1,18 @@
-# MyLinux 底座系统 —— 文档合集
+# DSH Linux —— 文档合集
 
-> **这是什么**：把当前项目的六份说明文档按阅读顺序合成一份，方便一次读完。合并版里的相对链接不可点，需要跳转请看各原始文件。
->
-> 生成时间 **2026-12-07 23:23**　版本 ISO `a651ec21…`（1.13 GiB）
+> 六份说明文档按阅读顺序合成一份。合并版里的相对链接不可点。
+> 生成时间 **2026-12-12 21:10**　版本 ISO `7dee7b97…`（1.13 GiB，卷标 `DSHLINUX`）
 
-| # | 部分 | 原文 | 内容 |
-|---|---|---|---|
-| 1 | 系统说明（客观版） | `docs/SYSTEM.md` | 它实际是什么：组成、启动链、实测数据、15 条缺陷 |
-| 2 | 当前状态 | `docs/STATUS.md` | 产物指纹、已验证/未验证、已知问题、下一步 |
-| 3 | 构建环境恢复 | `docs/BUILD-KIT.md` | 重装后怎么在 3–5 分钟内把构建能力拿回来 |
-| 4 | 快速上手 | `README.md` | 目录结构、两条构建路径、故障对照表 |
-| 5 | 项目硬约束（43 条） | `AGENTS.md` | 每条都对应一次真实故障，给未来的自己看 |
-| 6 | 人设的聊天 AI 版 | `prompts/README.md` | 怎么把柚子贴进 ChatGPT / Claude |
+| # | 部分 | 原文 |
+|---|---|---|
+| 1 | 系统说明（客观版） | `docs/SYSTEM.md` |
+| 2 | 当前状态 | `docs/STATUS.md` |
+| 3 | 构建环境恢复 | `docs/BUILD-KIT.md` |
+| 4 | 快速上手 | `README.md` |
+| 5 | 项目硬约束（46 条） | `AGENTS.md` |
+| 6 | 人设的聊天 AI 版 | `prompts/README.md` |
 
-**未收录**：`docs/CHANGELOG.md`（93 KB，逐条改动史，需要时单独查）；`docs/AUDIT.md` `OVERNIGHT.md` `PERMISSION-MAPPING.md` `RELEASE-COMPAT.md`（11 月底，内容已被覆盖，待归档）；人设成品 `prompts/yuzu-chat-*.md`（用法见第六部分）。
+**未收录**：`docs/CHANGELOG.md`（改动史，单独查）。
 
 ---
 
@@ -51,10 +50,10 @@
 
 | 项 | 值 | 来源 |
 |---|---|---|
-| 文件 | `out/mylinux-1.0-amd64-grub.iso` | 构建产物 |
-| 大小 | **1,208,207,360 字节（1.13 GiB）** | 文件系统实测 |
-| 卷标 | `MYLINUX` | ISO9660 主卷描述符 |
-| sha256 | `a651ec2126c19ac0ebf833ab271e34ad1ec45ac5c211e0f67cf0309259c85e3a` | 本地计算 |
+| 文件 | `out/dsh-linux-1.0-amd64-grub.iso` | 构建产物 |
+| 大小 | **1,208,205,312 字节（1.13 GiB）** | 文件系统实测 |
+| 卷标 | `DSHLINUX` | ISO9660 主卷描述符 |
+| sha256 | `7dee7b9797756ae225e6c36bb279b2f9f5ac17fbee3cbb16bbc9dc4bebbfb99e` | 本地计算 |
 | 引导 | BIOS + UEFI（GRUB 2.06，双路） | grub-mkrescue 产物 |
 
 #### ISO 内部结构（实测体积）
@@ -97,7 +96,7 @@
 | 轮次 | 判据 | 说明 |
 |---|---|---|
 | 1 | 精确路径 `/live/filesystem.squashfs` | 扫所有块设备 |
-| 2 | 卷标 `MYLINUX` | 通过 `/dev/disk/by-label` |
+| 2 | 卷标 `DSHLINUX` | 通过 `/dev/disk/by-label` |
 | 3 | 显式 `from=` 参数 | **只有这时**才允许 wildcard `*.squashfs` 和「分区里的 `*.iso`」兜底 |
 
 这是修 bug 修出来的：早期版本第 3 轮无条件兜底，结果在机器内置盘的某个分区上
@@ -113,10 +112,10 @@ PID 1 永不退出，所以不会 kernel panic，最差是停在救援 shell。
 #### 3.3 GRUB 菜单（5 项）
 
 ```
-MyLinux 1.0 - Start (headless base)          # 正常启动
-MyLinux 1.0 - Verbose / diagnostic           # ignore_loglevel
-MyLinux 1.0 - Safe mode (nomodeset)          # 显卡问题兜底
-MyLinux 1.0 - Debug (shell before switch_root)# switch_root 前的 shell
+DSH Linux 1.0 - Start (headless base)          # 正常启动
+DSH Linux 1.0 - Verbose / diagnostic           # ignore_loglevel
+DSH Linux 1.0 - Safe mode (nomodeset)          # 显卡问题兜底
+DSH Linux 1.0 - Debug (shell before switch_root)# switch_root 前的 shell
 Boot from local disk                          # 从硬盘启动
 ```
 
@@ -130,11 +129,11 @@ Boot from local disk                          # 从硬盘启动
 
 | 分区 | 大小 | 标签 | 文件系统 | 挂载 |
 |---|---|---|---|---|
-| sda1 | 512 MB | `MYLINUX-EFI` | vfat | `/boot/efi` |
+| sda1 | 512 MB | `DSH-EFI` | vfat | `/boot/efi` |
 | sda2 | 2 MB | — | 无 | BIOS boot（GRUB 嵌入） |
-| sda3 | 4 GB | `MYLINUX-SWAP` | swap | — |
-| sda4 | 30 GB | `MYLINUX-BASE` | ext4 | `/` |
-| sda5 | 剩余 | `MYLINUX-DATA` | ext4 | `/var/lib/mylinux` |
+| sda3 | 4 GB | `DSH-SWAP` | swap | — |
+| sda4 | 30 GB | `DSH-BASE` | ext4 | `/` |
+| sda5 | 剩余 | `DSH-DATA` | ext4 | `/var/lib/mylinux` |
 
 **数据分区独立的意义**：客户机镜像、构建工作区、网络配置存档都在 sda5。
 设计意图是「换底座不动客户机」，`base-upgrade` / `base-rollback` 只替换 sda4。
@@ -304,7 +303,7 @@ build-kit/
   restore-build.py                      上传源码 + ISO → 装依赖 → 解包 → 增量重建
   pull-iso.py                           拉回产物并打印 sha256
   mylinux-source-YYYYMMDD-HHMM.tar.gz   完整源码（约 690 KB）
-  mylinux-1.0-amd64-grub.iso            当前 ISO（重建的输入）
+  dsh-linux-1.0-amd64-grub.iso            当前 ISO（重建的输入）
   SOURCE-MANIFEST.txt                   254 个文件的 sha256 前 16 位
 ```
 
@@ -464,9 +463,11 @@ QEMU + SeaBIOS：从冷启动到 `mylinux login:` 约 **20–40 秒**（TCG 软�
 
 > 本文档只写**现在是什么样**。历史看 [CHANGELOG.md](CHANGELOG.md)，规则看 [../AGENTS.md](../AGENTS.md)。
 >
-> 最后更新：**2026-12-07 23:15**
+> 最后更新：**2026-12-12 19:55**
 
 ---
+
+> 仓库：**https://github.com/weimourenvip/mylinux-base**（public，MIT，CI 绿）
 
 ### 1. 这是什么
 
@@ -480,7 +481,7 @@ QEMU + SeaBIOS：从冷启动到 `mylinux login:` 约 **20–40 秒**（TCG 软�
 | 内核 | 自编 **7.3.6**（Debian 官方 config 为基底）→ **4190 个模块**，`INSTALL_MOD_STRIP=1` 去掉 DWARF |
 | 根文件系统 | Debian 12 bookworm，无桌面，约 **4.1 GB** 未压缩 |
 | live 启动 | 自写 `live/init`：**三轮严格介质搜索** → squashfs → overlay(tmpfs) → switch_root |
-| 引导 | GRUB（BIOS + UEFI 双路），卷标 `MYLINUX` |
+| 引导 | GRUB（BIOS + UEFI 双路），卷标 `DSHLINUX` |
 | AI 控制面 | dsh **0.2.2-rc.5** + Node **24.22.3**，**直绑 LAN:8080**（无 nginx） |
 | 人格 | 单一身份「柚子」，三层注入（preset → `$DSH_HOME/AGENTS.md` → 目录级） |
 | 客户机 | QEMU/KVM + OVMF，VNC 默认**无密码**，noVNC 浏览器直看 |
@@ -490,21 +491,21 @@ QEMU + SeaBIOS：从冷启动到 `mylinux login:` 约 **20–40 秒**（TCG 软�
 
 | 项 | 值 |
 |---|---|
-| 文件 | `out/mylinux-1.0-amd64-grub.iso` |
-| 大小 | **1,208,207,360 字节（1.13 GiB）** |
-| 卷标 | `MYLINUX` |
-| sha256 | `a651ec2126c19ac0ebf833ab271e34ad1ec45ac5c211e0f67cf0309259c85e3a` |
+| 文件 | `out/dsh-linux-1.0-amd64-grub.iso` |
+| 大小 | **1,208,205,312 字节（1.13 GiB）** |
+| 卷标 | `DSHLINUX` |
+| sha256 | `7dee7b9797756ae225e6c36bb279b2f9f5ac17fbee3cbb16bbc9dc4bebbfb99e` |
 
 **唯一交付格式 = 这一个 ISO。** 不给多文件，不让用户手动拼装。
 
 #### 1.3 磁盘布局
 
 ```
-sda1  512M  MYLINUX-EFI    vfat   /boot/efi
+sda1  512M  DSH-EFI    vfat   /boot/efi
 sda2    2M  MYLINUX-BIOS          (BIOS boot)
-sda3    4G  MYLINUX-SWAP    swap
-sda4   30G  MYLINUX-BASE    ext4   /
-sda5  剩余  MYLINUX-DATA    ext4   /var/lib/mylinux   ← 客户机镜像 / 构建区 / 网络配置
+sda3    4G  DSH-SWAP    swap
+sda4   30G  DSH-BASE    ext4   /
+sda5  剩余  DSH-DATA    ext4   /var/lib/mylinux   ← 客户机镜像 / 构建区 / 网络配置
 ```
 
 ---
@@ -563,7 +564,7 @@ VGA 文本模式字库没有中文字形，中文一律显示成方块。
 
 #### 2.11 **重装会清空 sda5**（今天反复踩）
 
-安装器会重建 `MYLINUX-DATA`，里面所有东西全丢：
+安装器会重建 `DSH-DATA`，里面所有东西全丢：
 构建树、源 ISO、客户机镜像、`/home/demo/linux-base`。
 
 **对策**：用 [BUILD-KIT.md](BUILD-KIT.md) 里那套本地备份，重装后 3-4 分钟恢复。
@@ -652,7 +653,7 @@ sudo systemd-run --unit=rb --collect \
 #### 4.1 烧盘（在构建机上，USB 插在 `.100`）
 
 ```bash
-sudo dd if=/var/lib/mylinux/build/out/mylinux-1.0-amd64-grub.iso \
+sudo dd if=/var/lib/mylinux/build/out/dsh-linux-1.0-amd64-grub.iso \
         of=/dev/sdb bs=4M conv=fsync status=progress
 sync
 # 逐字节校验
@@ -699,14 +700,14 @@ curl -s -o /dev/null -w "%{http_code}\n" http://<本机IP>:8080/   # 期望 200
 
 | 项 | 证据 |
 |---|---|
-| ISO 可引导（BIOS） | QEMU 跑到 `MyLinux 1.0 mylinux ttyS0` + `mylinux login:`，0 panic |
+| ISO 可引导（BIOS） | QEMU 跑到 `DSH Linux 1.0 mylinux ttyS0` + `mylinux login:`，0 panic |
 | USB 写入正确 | `dd` 后逐字节 sha256 与 ISO 一致 |
-| 卷标 | `MYLINUX`（改前一直是 `ISOIMAGE`） |
+| 卷标 | `DSHLINUX`（改前一直是 `ISOIMAGE`） |
 | 安装到硬盘 | sda1-5 建好，sda4 `/`、sda5 `/var/lib/mylinux` |
 | dsh 自动启动 | 装机后 `dsh-web` active，`http://<ip>:8080/` 返回 200 |
 | WiFi 持久化 | 重启后自动连回，`autoconnect=yes`，无需重设 |
 | 客户机 VNC | 浏览器 `:6080/vnc.html` 无密码直看 |
-| 不误启别的系统 | 严格介质搜索后只认 `MYLINUX` 卷标 + `/live/filesystem.squashfs` |
+| 不误启别的系统 | 严格介质搜索后只认 `DSHLINUX` 卷标 + `/live/filesystem.squashfs` |
 
 #### 6.2 未验证 / 待验
 
@@ -742,7 +743,7 @@ curl -s -o /dev/null -w "%{http_code}\n" http://<本机IP>:8080/   # 期望 200
 
 # 第三部分 · 构建环境恢复
 
-> 原文 `docs/BUILD-KIT.md`　·　重装后怎么在 3–5 分钟内把构建能力拿回来
+> 原文 `docs/BUILD-KIT.md`　·　重装后怎么在几分钟内把构建能力拿回来
 
 > 解决一个问题：**底座机每重装一次，构建环境就没了。**
 
@@ -750,7 +751,7 @@ curl -s -o /dev/null -w "%{http_code}\n" http://<本机IP>:8080/   # 期望 200
 
 ### 1. 为什么会丢
 
-安装器会重建 `MYLINUX-DATA`（sda5），所以这些全清空：
+安装器会重建 `DSH-DATA`（sda5），所以这些全清空：
 
 | 路径 | 内容 |
 |---|---|
@@ -781,7 +782,7 @@ E:\e\wwwroot\linux底座系统\build-kit\
   pull-iso.py                           把新 ISO 拉回本地
   README.md                             速查
   mylinux-source-YYYYMMDD-HHMM.tar.gz   完整源码
-  mylinux-1.0-amd64-grub.iso            当前 ISO（**重建的输入**）
+  dsh-linux-1.0-amd64-grub.iso            当前 ISO（**重建的输入**）
   SOURCE-MANIFEST.txt                   每个文件的 sha256 前16位 + 大小
   ──────────────────────────────────
   合计约 1.13 GiB
@@ -857,9 +858,9 @@ MYLINUX_HOST=192.168.0.101 MYLINUX_USER=demo MYLINUX_PASS=demo python restore-bu
 $ python restore-build.py --check
 == MyLinux build-kit ==
   source : mylinux-source-20261205-1040.tar.gz
-  ISO    : mylinux-1.0-amd64-grub.iso
+  ISO    : dsh-linux-1.0-amd64-grub.iso
   target : demo@192.168.0.100
-  remote : mylinux / MyLinux 1.0 (base) / 1000
+  remote : mylinux / DSH Linux 1.0 (base) / 1000
   disks  : loop0 2.7G  sda 465.8G sata
 check mode: connectivity OK, nothing changed
 ```
@@ -868,32 +869,316 @@ check mode: connectivity OK, nothing changed
 
 # 第四部分 · 快速上手
 
-> 原文 `README.md`　·　目录结构、两条构建路径、故障对照表
+> 原文 `README.md`　·　目录结构、两条构建路径、故障对照表、命名说明
 
-> 📘 **先读文档**
-| `scripts/iso-volid.py` | 改 ISO 卷标（`grub-mkrescue 2.06` 的 `--help` 里没有 `--volid`，传了会被静默忽略） |
->
-> | 想知道 | 看 |
-> |---|---|
-> | **这套系统到底是什么** | [`docs/SYSTEM.md`](docs/SYSTEM.md) |
-> | 现在是什么样 / 有哪些坑 | [`docs/STATUS.md`](docs/STATUS.md) |
-> | 改过什么、为什么改 | [`docs/CHANGELOG.md`](docs/CHANGELOG.md) |
-> | 重装后怎么恢复构建 | [`docs/BUILD-KIT.md`](docs/BUILD-KIT.md) |
-> | 给 AI 的规则 | [`AGENTS.md`](AGENTS.md) |
-> | 兼容性 / 权限模型 | [`docs/COMPAT.md`](docs/COMPAT.md) · [`docs/PERMISSIONS.md`](docs/PERMISSIONS.md) |
->
-> **当前版本**：`out/mylinux-1.0-amd64-grub.iso` · 1.13 GiB · 卷标 `MYLINUX`
-> **sha256**：`a651ec2126c19ac0ebf833ab271e34ad1ec45ac5c211e0f67cf0309259c85e3a`
+[![lint](https://github.com/weimourenvip/mylinux-base/actions/workflows/lint.yml/badge.svg)](https://github.com/weimourenvip/mylinux-base/actions/workflows/lint.yml)
 
+**一个单文件 ISO 交付、无图形桌面、预装 AI 控制面的 x86_64 Linux 底座系统。**
 
-一套自己攥着每个环节的发行版构建链：**自己编内核 + 二改 Debian rootfs + 自写 live init + 自带 TUI 安装器**，
-产物是单文件混合 ISO（BIOS + UEFI 双启），`dd` 到 U 盘就能装机。
+自己编内核（7.3.6 / 4190 模块）、二改 Debian 12 rootfs、自写 live 引导脚本和 TUI 安装器。
+产物是一个 `dd` 到 U 盘就能装机的混合 ISO（BIOS + UEFI 双启），
+其它操作系统以 **KVM 客户机**形式跑在它上面，通过浏览器操作。
 
-不依赖 live-build、不依赖 Calamares；内核配置、initramfs、GRUB 菜单、安装逻辑全在这个仓库里可读可改。
+| | |
+|---|---|
+| ISO | `dsh-linux-1.0-amd64-grub.iso` · **1.13 GiB** · 卷标 `DSHLINUX` |
+| sha256 | `7dee7b9797756ae225e6c36bb279b2f9f5ac17fbee3cbb16bbc9dc4bebbfb99e` |
+| 内核 | 7.3.6，Debian 官方 config 为基底，`INSTALL_MOD_STRIP=1` |
+| AI 控制面 | DeepSeek Harness 0.2.2-rc.5 + Node 24.22.3，直绑 LAN:8080 |
+
+不依赖 live-build、不依赖 Calamares。内核配置、initramfs、GRUB 菜单、安装逻辑全在这个仓库里，可读可改。
 
 ---
 
-### 1. 目录结构
+### 1. 它是什么
+
+| 能力 | 说明 |
+|---|---|
+| 单文件交付 | 一个 ISO，`dd` 到 U 盘即用；不给你一堆分卷让你自己拼 |
+| 自编内核 | 7.3.6，loop / squashfs / overlay / iso9660 全内建，启动链不依赖 initramfs 里的 .ko |
+| 自写 live 引导 | `live/init` 是 400 行 busybox sh：三轮严格介质搜索 → squashfs → overlay(tmpfs) → switch_root |
+| 自带安装器 | TUI：GPT 分区 → rsync → grub-install；支持 `--answers` 全自动装机 |
+| 预装 AI 控制面 | dsh Web 界面，浏览器里直接对话；内置免费多引擎搜索 + 上下文压缩 |
+| 隐身客户机 | QEMU/KVM + OVMF，客户机无本地显示，用 noVNC 在浏览器里看桌面 |
+| 首启自适应精简 | 按实际硬件删掉用不到的内核模块和固件（472M→320M 模块，356M→160M 固件） |
+| 可增量重建 | 改脚本/人设后从现有 ISO 重打，**3–5 分钟**，不必重跑 4 小时全量 |
+
+### 2. 它不是什么
+
+写清楚，免得误会：
+
+| 不是 | 说明 |
+|---|---|
+| 通用发行版 | 没有软件源订阅、没有升级通道、没有社区支持；改一个包就要重打 ISO |
+| 桌面系统 | `DESKTOP=none`，本地只有文本控制台；图形界面只有浏览器 |
+| 多用户系统 | 单用户设计：`demo/demo` 免密 sudo，dsh 以 root 运行 |
+| 面向公网 | 控制面裸 HTTP、无 token 校验、客户机 VNC 默认无密码 |
+| 生产级方案 | 改内核要 4 小时全量构建、无自动化回归；单人维护的技术验证品 |
+
+完整且客观的说明见 [`docs/SYSTEM.md`](docs/SYSTEM.md)（含 15 条已知缺陷）。
+
+---
+
+### 3. 快速开始
+
+#### 3.1 你需要一台 Linux 机器来构建
+
+构建机 = 目标机：底座自己就能编自己，不套虚拟机、不用容器。
+
+```bash
+# Debian 12 / Ubuntu 22.04+
+sudo apt install -y debootstrap squashfs-tools xorriso grub-pc-bin \
+  grub-efi-amd64-bin grub-efi-ia32-bin mtools dosfstools gdisk parted \
+  rsync cpio xz-utils zstd bc flex bison libssl-dev libelf-dev \
+  build-essential git
+```
+
+#### 3.2 构建 ISO
+
+```bash
+git clone https://github.com/weimourenvip/mylinux-base.git
+cd mylinux-base
+
+# 全量：约 4 小时（内核 3h34m）
+sudo -E bash -c 'export WORKDIR=/var/lib/mylinux/build; bash build.sh all'
+
+# 产物
+ls -lh /var/lib/mylinux/build/out/dsh-linux-1.0-amd64-grub.iso
+sha256sum /var/lib/mylinux/build/out/dsh-linux-1.0-amd64-grub.iso
+```
+
+> 只想改脚本或人设？用增量重建，见 [§5.2](#52-日常增量重建)。
+
+#### 3.3 写 U 盘
+
+```bash
+lsblk -d -o NAME,SIZE,TRAN,RM    # 先确认哪块是 U 盘：TRAN=usb、RM=1、不是系统盘
+sudo dd if=<ISO> of=/dev/sdX bs=4M conv=fsync status=progress && sync
+# 校验（把 ISO 的字节数和 U 盘前 N 字节比对）
+```
+
+#### 3.4 装机
+
+U 盘启动 → GRUB 菜单选 `Start (headless base)` → 进 live 环境后会看到底座菜单：
+
+```
+===============================================
+  MyLinux base system
+  IP          : 192.168.1.50
+===============================================
+  1) Start a guest system
+  2) Install an OS    (ISO file or USB stick)
+  3) Manage guests    (list / stop / delete)
+  4) Network setup
+  5) Self test
+  6) Base upgrade (keeps guests)
+  7) Shell
+  8) Reboot
+  9) Shutdown
+select (r=refresh): _
+```
+
+装到硬盘走 `installer/install.sh`（TUI，或在 live shell 里全自动）：
+
+```bash
+sudo bash /run/live/medium/installer/install.sh --answers  # 读 installer/install.conf
+sudo bash /run/live/medium/installer/install.sh --yes      # 交互但要确认
+```
+
+#### 3.5 第一次启动
+
+装完重启 → 自动登录 `demo` → 文本菜单 → 浏览器打开 `http://<机器IP>:8080/`。
+
+AI 的 API Key 不在镜像里，首次需要在界面里 `Settings → Models` 填一次。
+
+---
+
+### 4. 架构
+
+```
+固件 (BIOS / UEFI)
+  └─ GRUB 2.06            BIOS: El Torito · UEFI: bootx64.efi
+       └─ vmlinuz + initrd.img
+            └─ /init (busybox sh，400 行)
+                 ├─ 三轮严格介质搜索（精确路径 → 卷标 MYLINUX → 显式 from=）
+                 ├─ mount squashfs → overlay(tmpfs) → switch_root
+                 └─ systemd
+                      ├─ mylinux-menu   (tty1 常驻文本菜单)
+                      ├─ dsh-web        (AI 控制面 :8080)
+                      └─ QEMU 客户机    (无本地显示，VNC / noVNC 看)
+```
+
+三个设计取舍：
+
+| 取舍 | 理由 | 代价 |
+|---|---|---|
+| 启动所需模块全部内建 | 启动链不依赖 initramfs 里的 .ko，省掉一整类失败 | 内核稍大，编译稍慢 |
+| live init 自己写 | 公开的 casper / dracut 逻辑太重，出问题查不动 | 400 行要自己维护 |
+| 不用 nginx | token 校验补丁关掉后，代理层只会引入 303/401 循环 | 控制面裸 HTTP，无 TLS |
+
+---
+
+### 5. 构建
+
+#### 5.1 两条路径，别混
+
+| | 增量重建 | 全量构建 |
+|---|---|---|
+| 改什么 | 脚本 / 人设 / 插件 / 钩子 / AGENTS.md | 内核 / 软件包 / 基础系统 |
+| 命令 | `bash scripts/rebuild-from-iso.sh` | `bash build.sh all` |
+| 耗时 | **3-4 分钟** | **4-6 小时**（内核 3-5h） |
+| 输入 | 一个现有 ISO | 无（联网装 bootstrap + 下内核源码） |
+
+#### 5.2 日常：增量重建
+
+```bash
+cd /home/demo/linux-base
+export WORKDIR=/var/lib/mylinux/build     # 必须显式传，sudo 下 HOME=/root
+
+# 源 ISO 放在 $WORKDIR/out/dsh-linux-1.0-amd64-grub.iso
+sudo -E bash scripts/rebuild-from-iso.sh
+```
+
+只改了一两个钩子时，可以只跑它们（省时间）：
+
+```bash
+sudo systemd-run --unit=rb --collect \
+  --setenv=WORKDIR=/var/lib/mylinux/build "--setenv=HOOKS_ONLY=18 21" \
+  /bin/bash /home/demo/linux-base/scripts/rebuild-from-iso.sh
+```
+
+> ⚠️ `--setenv` 的值含空格**必须整体加引号**，否则 systemd-run 会把 `21` 当成可执行文件。
+
+#### 5.3 改内核：全量
+
+```bash
+sudo -E bash -c "export WORKDIR=/var/lib/mylinux/build ISO_BOOTLOADER=grub; bash build.sh all"
+```
+
+分阶段：
+
+```bash
+bash build.sh check | bootstrap | kernel | customize | squashfs | initramfs | iso | status
+```
+
+#### 5.4 试机与写盘
+
+```bash
+# QEMU 引导（BIOS）
+sudo timeout 120 qemu-system-x86_64 -m 2048 -smp 2 -nographic \
+  -cdrom out/dsh-linux-1.0-amd64-grub.iso -boot d -no-reboot
+
+# UEFI
+sudo timeout 120 qemu-system-x86_64 -m 2048 -smp 2 -nographic \
+  -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE.fd \
+  -drive if=pflash,format=raw,file=/tmp/vars.fd \
+  -cdrom out/dsh-linux-1.0-amd64-grub.iso -boot d
+
+# 写 U 盘（先确认 TRAN=usb / RM=1 / 不是系统盘）
+sudo dd if=out/dsh-linux-1.0-amd64-grub.iso of=/dev/sdb bs=4M conv=fsync status=progress
+sync && N=$(stat -c %s out/dsh-linux-1.0-amd64-grub.iso) && head -c $N /dev/sdb | sha256sum
+```
+
+#### 5.5 装到硬盘
+
+从 U 盘启动 → GRUB → 选 Start → live 里：
+
+```bash
+sudo bash /run/live/medium/installer/install.sh
+# 全自动：
+sudo bash /run/live/medium/installer/install.sh --answers /path/answers.conf --yes
+```
+
+`answers.conf` 支持：`TARGET_DISK / FORCE / KEEP_DATA / CONFIRM / HOSTNAME / BOOT_MODE / ESP_MB / SWAP_MB / BASE_MB / DATA_MB`。
+
+---
+
+---
+
+### 6. 三个关键机制（改东西前先看这里）
+
+#### 6.1 内核：把启动链全部编成内建
+
+`kernel/config-fragment` 做了一件事：让 `loop / squashfs / overlay / iso9660 / usb-storage / ahci / virtio`
+全部 `=y`。好处是 **initramfs 里一个 `.ko` 都不用带**，`initrd.img` 只有 busybox + init（约 1MB），
+启动快、没有"initramfs 阶段找不到模块"这类玄学故障。其余硬件驱动照常走模块，装进 rootfs 的
+`/lib/modules/$KERNEL_VERSION`，装到硬盘后由 `update-initramfs` 正常处理。
+
+改了片段之后：
+
+```bash
+sudo -E bash build.sh kernel && sudo -E bash build.sh squashfs && sudo -E bash build.sh iso
+```
+
+（内核版本在 `config.env` 的 `KERNEL_VERSION`，默认 6.12.9；换版本号会自动去 kernel.org 取对应 tar.xz。）
+
+#### 6.2 live init：`live/init`
+
+纯 busybox shell 脚本，不用 initramfs-tools。流程：
+
+```
+mount 伪文件系统 → modprobe(USB/存储/exfat/nls) → 三轮严格搜介质
+  → mount squashfs → overlay(tmpfs) → switch_root
+```
+
+**介质搜索是三轮，顺序不能乱**（这里踩过最贵的坑）：
+
+| 轮次 | 条件 | 说明 |
+|---|---|---|
+| 1 | 精确路径 `/live/filesystem.squashfs` | 只看这一个路径，扫所有块设备 |
+| 2 | 卷标 `DSHLINUX` | 通过 `/dev/disk/by-label` |
+| 3 | 显式 `from=` | **只有这时**才允许 wildcard `*.squashfs` 和"分区里的 `*.iso`"兜底 |
+
+**为什么必须这么严**：老版本第 3 轮是无条件兜底，结果在内置盘 `sda6` 上发现一个 `ubuntu-*.iso`，
+loop 挂载它、找到 `casper/` 的 squashfs，于是**从 U 盘启动却进了 Ubuntu**。
+
+GRUB 菜单里所有条目都会传 `from=LABEL=MYLINUX` 作为双保险。
+
+**调试**：GRUB 菜单选 `Verbose` 或 `Debug (shell before switch_root)`；
+屏上会打印 `search log:`（每个设备每种文件系统的尝试结果）和 `chosen:`（最终选的设备）。
+
+#### 6.3 安装器：`installer/install.sh`
+
+```
+preflight   收集参数 / 判定 UEFI|BIOS / 拒绝装到 live 介质自己身上 / 拒绝有挂载分区的盘
+partition   sgdisk: GPT，UEFI 下 512M ESP(ef00)；BIOS 下 2M bios_grub(ef02)；swap；ext4 root
+format      mkfs.fat / mkswap / mkfs.ext4
+copy        rsync -aHAXx，排除 /proc /sys /dev /run /tmp /mnt /media /lost+found
+configure   写 fstab（UUID）、hostname、hosts、时区、locale、用户、sudoers
+            chroot 里 update-initramfs -u -k all
+boot        UEFI: grub-install --target=x86_64-efi --efi-directory=/boot/efi
+            BIOS: grub-install --target=i386-pc $TARGET_DISK ；再 update-grub
+cleanup     全部 umount -R /target、swapoff，trap 保证失败也回滚挂载
+```
+
+分区策略想改（比如加 `/home`、换 btrfs、上 LUKS），改 `partition()` 和 `format()` 两个函数，
+`install.conf.example` 里加参数即可，其余流程不用动。
+
+---
+
+---
+
+### 7. 定制速查
+
+| 想改什么 | 改哪里 |
+|---|---|
+| 系统名 / 版本 / 卷标 | `config.env` 的 `OS_NAME/OS_VERSION/OS_ID/ISO_LABEL` |
+| 底料发行版或镜像源慢 | `config.env` 的 `DISTRO/SUITE/MIRROR`（国内换清华、阿里、中科大） |
+| 桌面 | `config.env` 的 `DESKTOP=none|xfce|gnome|kde` |
+| 预装软件 | `chroot/02-packages.sh` 加包名，或新建 `chroot/05-xxx.sh`（数字即顺序） |
+| live 用户/密码 | `config.env` 的 `LIVE_USER/LIVE_PASS` |
+| 登录欢迎语 | `chroot/03-branding.sh` 的 `/etc/motd` 段 |
+| GRUB 菜单项 / 默认等待 | `live/grub.cfg` |
+| 内核功能 | `kernel/config-fragment` |
+| 菜单文案占位符 | `live/grub.cfg` 里的 `@OS_NAME@ / @OS_VERSION@` |
+
+新增一个钩子只要丢进 `chroot/`，按文件名排序执行；别用 `99-` 前缀（那是清理专用）。
+
+---
+
+---
+
+### 8. 仓库结构
 
 | 路径 | 作用 |
 |---|---|
@@ -934,195 +1219,9 @@ check mode: connectivity OK, nothing changed
 
 ---
 
-### 2. 构建环境
-
-**构建机就是目标机** —— 不套 WSL、不套 VMware。
-
-> 原则：在同一块物理盘上开 VM 编译 = 多一层 IO 转发，代码一样、时间翻倍。
-> 底座本身就是 Debian 12，构建依赖装得上，原生跑最快。
-
-#### 2.1 机器
-
-| 项 | 值 |
-|---|---|
-| 构建/测试机 | `192.168.0.100`（Lenovo 80TA，i5-6267U / 3.6G RAM / 5400rpm HDD） |
-| 账号 | `demo/demo`，免密 sudo |
-| 项目目录 | `/home/demo/linux-base` |
-| 工作区 | `/var/lib/mylinux/build`（410 G 可用） |
-
-#### 2.2 依赖（一次性）
-
-```bash
-sudo apt update      # 必须先 update，否则报 no installation candidate
-sudo apt install -y debootstrap squashfs-tools xorriso mtools dosfstools \
-  gdisk parted rsync cpio xz-utils zstd bc flex bison libssl-dev libelf-dev \
-  build-essential git file
-```
-
-#### 2.3 Windows 侧（只用来把源码送过去 + 拉 ISO 回来）
-
-工作目录在 `E:\e\wwwroot\linux底座系统`。所有跨机操作都用 Python + paramiko（已在用），
-不需要 WSL、不需要装 OpenSSH 客户端。
-
-**重装后恢复构建环境**见 [`docs/BUILD-KIT.md`](docs/BUILD-KIT.md) —— 一个 `build-kit/` 文件夹，双击菜单 3-4 分钟出 ISO。
-
 ---
 
-### 3. 构建
-
-#### 3.1 两条路径，别混
-
-| | 增量重建 | 全量构建 |
-|---|---|---|
-| 改什么 | 脚本 / 人设 / 插件 / 钩子 / AGENTS.md | 内核 / 软件包 / 基础系统 |
-| 命令 | `bash scripts/rebuild-from-iso.sh` | `bash build.sh all` |
-| 耗时 | **3-4 分钟** | **4-6 小时**（内核 3-5h） |
-| 输入 | 一个现有 ISO | 无（联网装 bootstrap + 下内核源码） |
-
-#### 3.2 日常：增量重建
-
-```bash
-cd /home/demo/linux-base
-export WORKDIR=/var/lib/mylinux/build     # 必须显式传，sudo 下 HOME=/root
-
-# 源 ISO 放在 $WORKDIR/out/mylinux-1.0-amd64-grub.iso
-sudo -E bash scripts/rebuild-from-iso.sh
-```
-
-只改了一两个钩子时，可以只跑它们（省时间）：
-
-```bash
-sudo systemd-run --unit=rb --collect \
-  --setenv=WORKDIR=/var/lib/mylinux/build "--setenv=HOOKS_ONLY=18 21" \
-  /bin/bash /home/demo/linux-base/scripts/rebuild-from-iso.sh
-```
-
-> ⚠️ `--setenv` 的值含空格**必须整体加引号**，否则 systemd-run 会把 `21` 当成可执行文件。
-
-#### 3.3 改内核：全量
-
-```bash
-sudo -E bash -c "export WORKDIR=/var/lib/mylinux/build ISO_BOOTLOADER=grub; bash build.sh all"
-```
-
-分阶段：
-
-```bash
-bash build.sh check | bootstrap | kernel | customize | squashfs | initramfs | iso | status
-```
-
-#### 3.4 试机与写盘
-
-```bash
-# QEMU 引导（BIOS）
-sudo timeout 120 qemu-system-x86_64 -m 2048 -smp 2 -nographic \
-  -cdrom out/mylinux-1.0-amd64-grub.iso -boot d -no-reboot
-
-# UEFI
-sudo timeout 120 qemu-system-x86_64 -m 2048 -smp 2 -nographic \
-  -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE.fd \
-  -drive if=pflash,format=raw,file=/tmp/vars.fd \
-  -cdrom out/mylinux-1.0-amd64-grub.iso -boot d
-
-# 写 U 盘（先确认 TRAN=usb / RM=1 / 不是系统盘）
-sudo dd if=out/mylinux-1.0-amd64-grub.iso of=/dev/sdb bs=4M conv=fsync status=progress
-sync && N=$(stat -c %s out/mylinux-1.0-amd64-grub.iso) && head -c $N /dev/sdb | sha256sum
-```
-
-#### 3.5 装到硬盘
-
-从 U 盘启动 → GRUB → 选 Start → live 里：
-
-```bash
-sudo bash /run/live/medium/installer/install.sh
-# 全自动：
-sudo bash /run/live/medium/installer/install.sh --answers /path/answers.conf --yes
-```
-
-`answers.conf` 支持：`TARGET_DISK / FORCE / KEEP_DATA / CONFIRM / HOSTNAME / BOOT_MODE / ESP_MB / SWAP_MB / BASE_MB / DATA_MB`。
-
----
-
-### 4. 三个关键机制（改东西前先看这里）
-
-#### 4.1 内核：把启动链全部编成内建
-
-`kernel/config-fragment` 做了一件事：让 `loop / squashfs / overlay / iso9660 / usb-storage / ahci / virtio`
-全部 `=y`。好处是 **initramfs 里一个 `.ko` 都不用带**，`initrd.img` 只有 busybox + init（约 1MB），
-启动快、没有"initramfs 阶段找不到模块"这类玄学故障。其余硬件驱动照常走模块，装进 rootfs 的
-`/lib/modules/$KERNEL_VERSION`，装到硬盘后由 `update-initramfs` 正常处理。
-
-改了片段之后：
-
-```bash
-sudo -E bash build.sh kernel && sudo -E bash build.sh squashfs && sudo -E bash build.sh iso
-```
-
-（内核版本在 `config.env` 的 `KERNEL_VERSION`，默认 6.12.9；换版本号会自动去 kernel.org 取对应 tar.xz。）
-
-#### 4.2 live init：`live/init`
-
-纯 busybox shell 脚本，不用 initramfs-tools。流程：
-
-```
-mount 伪文件系统 → modprobe(USB/存储/exfat/nls) → 三轮严格搜介质
-  → mount squashfs → overlay(tmpfs) → switch_root
-```
-
-**介质搜索是三轮，顺序不能乱**（这里踩过最贵的坑）：
-
-| 轮次 | 条件 | 说明 |
-|---|---|---|
-| 1 | 精确路径 `/live/filesystem.squashfs` | 只看这一个路径，扫所有块设备 |
-| 2 | 卷标 `MYLINUX` | 通过 `/dev/disk/by-label` |
-| 3 | 显式 `from=` | **只有这时**才允许 wildcard `*.squashfs` 和"分区里的 `*.iso`"兜底 |
-
-**为什么必须这么严**：老版本第 3 轮是无条件兜底，结果在内置盘 `sda6` 上发现一个 `ubuntu-*.iso`，
-loop 挂载它、找到 `casper/` 的 squashfs，于是**从 U 盘启动却进了 Ubuntu**。
-
-GRUB 菜单里所有条目都会传 `from=LABEL=MYLINUX` 作为双保险。
-
-**调试**：GRUB 菜单选 `Verbose` 或 `Debug (shell before switch_root)`；
-屏上会打印 `search log:`（每个设备每种文件系统的尝试结果）和 `chosen:`（最终选的设备）。
-
-#### 4.3 安装器：`installer/install.sh`
-
-```
-preflight   收集参数 / 判定 UEFI|BIOS / 拒绝装到 live 介质自己身上 / 拒绝有挂载分区的盘
-partition   sgdisk: GPT，UEFI 下 512M ESP(ef00)；BIOS 下 2M bios_grub(ef02)；swap；ext4 root
-format      mkfs.fat / mkswap / mkfs.ext4
-copy        rsync -aHAXx，排除 /proc /sys /dev /run /tmp /mnt /media /lost+found
-configure   写 fstab（UUID）、hostname、hosts、时区、locale、用户、sudoers
-            chroot 里 update-initramfs -u -k all
-boot        UEFI: grub-install --target=x86_64-efi --efi-directory=/boot/efi
-            BIOS: grub-install --target=i386-pc $TARGET_DISK ；再 update-grub
-cleanup     全部 umount -R /target、swapoff，trap 保证失败也回滚挂载
-```
-
-分区策略想改（比如加 `/home`、换 btrfs、上 LUKS），改 `partition()` 和 `format()` 两个函数，
-`install.conf.example` 里加参数即可，其余流程不用动。
-
----
-
-### 5. 定制速查
-
-| 想改什么 | 改哪里 |
-|---|---|
-| 系统名 / 版本 / 卷标 | `config.env` 的 `OS_NAME/OS_VERSION/OS_ID/ISO_LABEL` |
-| 底料发行版或镜像源慢 | `config.env` 的 `DISTRO/SUITE/MIRROR`（国内换清华、阿里、中科大） |
-| 桌面 | `config.env` 的 `DESKTOP=none|xfce|gnome|kde` |
-| 预装软件 | `chroot/02-packages.sh` 加包名，或新建 `chroot/05-xxx.sh`（数字即顺序） |
-| live 用户/密码 | `config.env` 的 `LIVE_USER/LIVE_PASS` |
-| 登录欢迎语 | `chroot/03-branding.sh` 的 `/etc/motd` 段 |
-| GRUB 菜单项 / 默认等待 | `live/grub.cfg` |
-| 内核功能 | `kernel/config-fragment` |
-| 菜单文案占位符 | `live/grub.cfg` 里的 `@OS_NAME@ / @OS_VERSION@` |
-
-新增一个钩子只要丢进 `chroot/`，按文件名排序执行；别用 `99-` 前缀（那是清理专用）。
-
----
-
-### 6. 常见故障对照
+### 9. 常见故障对照
 
 | 现象 | 原因 / 处理 |
 |---|---|
@@ -1137,7 +1236,7 @@ cleanup     全部 umount -R /target、swapoff，trap 保证失败也回滚挂�
 | 安装器 rsync 报 `Device or resource busy` | 目标盘有分区还挂着；`umount -R /target` 后重来 |
 | `in_chroot` 里 apt 连不上网 | `chroot_mount` 会拷宿主 `resolv.conf`；WSL 里 DNS 被改过就手写 `nameserver 8.8.8.8` |
 | squashfs 比预期大很多 | `chroot/99-cleanup.sh` 没跑成功（`20-customize.sh` 会把它记成失败并中止）；或 `mksquashfs` 漏了 `-b 1M`（大 70 MB） |
-| **U 盘启动进了 Ubuntu**（不是我们的系统） | 老版 init 会扫到盘上任意 `*.iso` 并 loop 挂载。现已改为严格三轮搜索（只认 `MYLINUX` 卷标 + `/live/filesystem.squashfs`）；若仍复现，屏上会打印 `search log` 与 `chosen:` |
+| **U 盘启动进了 Ubuntu**（不是我们的系统） | 老版 init 会扫到盘上任意 `*.iso` 并 loop 挂载。现已改为严格三轮搜索（只认 `DSHLINUX` 卷标 + `/live/filesystem.squashfs`）；若仍复现，屏上会打印 `search log` 与 `chosen:` |
 | **菜单被日志盖住 / 看着像乱码** | 有服务在往 `/dev/console` 写。所有服务改 `StandardOutput=journal`；`dsh-web-run` 已加 `pgrep mylinux-menu` 判断 |
 | **dsh 装了但不启动** | `profiles/web/package.json` 的 `dsh.profile.bundles` 缺 `@deepseek-ai/dsh-base` / `dsh-web-app`。`journalctl -u dsh-web` 会显示一堆 `pending (waiting for services: ...)` |
 | **WiFi 重启要重设** | `.nmconnection` 里 `autoconnect=false`，或 live 环境没持久化。已加 `mylinux-net-persist` + dispatcher 自动存档 |
@@ -1147,30 +1246,124 @@ cleanup     全部 umount -R /target、swapoff，trap 保证失败也回滚挂�
 
 ---
 
-### 7. 路线图
+---
 
-**已完成**（原路线图里的）：
+### 10. 开发
 
-- ✅ 无头安装：live 环境自带网络 + `installer --answers` 全自动
-- ✅ 单文件 ISO：BIOS + UEFI 双启，1.13 GiB
+仓库自带静态检查，CI 和本地跑同一份：
 
-**待做**：
+```bash
+bash scripts/lint.sh      # 全部检查
+bash scripts/lint.sh -q   # 只报问题
+```
 
-1. **`git init`**：现在靠 tar 快照 + manifest，看不到 diff、不能回滚单文件。这是最该补的一项
-2. **真机 UEFI 启动验证**：目前只在 QEMU/OVMF 上验过
-3. **头像 / 表情包插件接入**：`dsh-avatar-plus`（每轮回复带头像）+ `dsh-meme`（纯文本 token 发表情，不触发图片准入检查）
-4. **图形安装器**：接 Calamares，替换 `installer/` 的分区 + rsync 逻辑
-5. **Secure Boot**：`sbsign` + 自建 MOK 密钥，给 `vmlinuz` 和 `grubx64.efi` 签名
-6. **自建仓库**：把"二改"沉淀成可 `apt upgrade` 的滚动更新源
-7. **live 持久化**：`upper` 从 tmpfs 换成 `live-rw` 分区（目前只有网络配置持久化）
+它检查什么：
 
-**不要**在没有实测数据的情况下重构架构。
+| 类别 | 内容 |
+|---|---|
+| 语法 | 89 个 shell 文件（`bash -n` / `sh -n`，按 shebang 判断）、python、`.mjs` |
+| 密钥 | 私钥块、`ghp_`/`sk-`/`AKIA` 等 token 前缀、`.ssh/` 是否被跟踪 |
+| 项目规则 | `losetup -D`、`pkill -f`、`mksquashfs` 缺 `-b 1M`、越界写 `/dev/console` |
+| 结构 | 必需文件、`config.env` 变量、钩子编号唯一 |
+
+只扫 **git 已跟踪** 的文件——扫工作区会被 `.tmp/` 的临时脚本和本机 `.ssh/` 私钥搞成假阳性。
+
+Windows 上 `python`/`python3` 可能是 Python Install Manager 的桩（会往当前目录下载安装一整个 Python），
+请用真实解释器：
+
+```powershell
+$env:LINT_PYTHON="C:/Users/<you>/AppData/Local/Programs/Python/Python310/python.exe"
+bash scripts/lint.sh
+```
 
 ---
 
-# 第五部分 · 项目硬约束（43 条）
+### 11. 已知限制
 
-> 原文 `AGENTS.md`　·　每条都对应一次真实故障，给未来的自己看
+| # | 限制 |
+|---|---|
+| 1 | 真机 UEFI 启动未验证（只在 QEMU/OVMF 验过） |
+| 2 | 无 Secure Boot 签名，开了 Secure Boot 的机器起不来 |
+| 3 | 控制面裸 HTTP、无 token 校验：同网段任何人都能操作这台机 |
+| 4 | dsh 以 root 运行，无沙箱 |
+| 5 | 安装器默认重建数据分区，会清空客户机镜像与构建区 |
+| 6 | live 模式除网络配置外不持久 |
+| 7 | 只支持 x86_64；不支持 ARM |
+
+完整 15 条见 [`docs/SYSTEM.md` §11](docs/SYSTEM.md)。
+
+---
+
+### 12. 文档
+
+| 想知道 | 看 |
+|---|---|
+| **这套系统到底是什么**（客观版，含缺陷） | [`docs/SYSTEM.md`](docs/SYSTEM.md) |
+| 当前状态、产物指纹、待办 | [`docs/STATUS.md`](docs/STATUS.md) |
+| 改过什么、为什么、根因 | [`docs/CHANGELOG.md`](docs/CHANGELOG.md) |
+| 重装后怎么恢复构建环境 | [`docs/BUILD-KIT.md`](docs/BUILD-KIT.md) |
+| 给 AI 协作的 45 条硬约束 | [`AGENTS.md`](AGENTS.md) |
+| 人设（聊天 AI 版） | [`prompts/`](prompts/) |
+
+---
+
+### 13. 路线图
+
+**近期**
+
+1. 真机 UEFI 与 Secure Boot 签名验证
+2. 安装器支持「保留数据分区」开关（现在必重建）
+3. dsh 降权运行 + 控制面加 TLS（当前为了单人内网便利牺牲了这些）
+
+**已放弃**
+
+- 桌宠 / 头像 / 表情包等表现层插件：装过又全撤了（体积、权限、维护成本都不划算）
+- nginx 反向代理层：直连更稳定
+
+---
+
+### 命名说明
+
+这个项目的名字有过一次变更，现在统一为 **DSH Linux**（仓库 `dsh-linux`）：
+
+| 对象 | 现在 |
+|---|---|
+| 项目 / 系统显示名 | DSH Linux |
+| 仓库 | [`weimourenvip/dsh-linux`](https://github.com/weimourenvip/dsh-linux) |
+| ISO 文件 | `dsh-linux-1.0-amd64-grub.iso` |
+| ISO 卷标 | `DSHLINUX` |
+| 分区标签 | `DSH-EFI` / `DSH-SWAP` / `DSH-BASE` / `DSH-DATA` |
+| 主机名 / os-release ID | `dsh-linux` |
+
+**仍然保留 `mylinux` 的地方**（有意为之，改它们会破坏兼容性）：
+
+| 保留项 | 原因 |
+|---|---|
+| `/var/lib/mylinux`（数据分区挂载点） | 改了会让已装机器找不到客户机镜像和构建区 |
+| `mylinux-menu` `mylinux-selftest` `mylinux-trim` 等命令名 | 36 个脚本互相引用，且 dsh 的服务里按名字 `pgrep` 判断菜单是否在跑 |
+| `/etc/mylinux`、systemd unit 名 | 同上 |
+
+1.0 之前的旧分区标签是 `MYLINUX-*`，`vm-install` 的底座保护会同时匹配新旧两种，
+以免把底座盘误交给客户机。
+
+---
+
+### 14. 许可证
+
+本仓库代码为 [MIT](LICENSE)。
+
+`vendor/` 下的第三方插件随仓库分发，各自保留原许可：
+
+| 包 | 版本 | 许可 |
+|---|---|---|
+| `dsh-free-search` | 0.9.95 | MIT |
+| `dsh-compaction-vcc` | 0.7.4 | MIT（原作者 TsFreddie，Tingfeng 维护的 fork） |
+
+---
+
+# 第五部分 · 项目硬约束（46 条）
+
+> 原文 `AGENTS.md`　·　每条都对应一次真实故障
 
 > **这是规则，不是状态。** 状态看 [docs/STATUS.md](docs/STATUS.md)，历史看 [docs/CHANGELOG.md](docs/CHANGELOG.md)。
 > 上下文被压缩过、你什么都不记得，就**先把这份文件读完**再动手。
@@ -1179,7 +1372,7 @@ cleanup     全部 umount -R /target、swapoff，trap 保证失败也回滚挂�
 
 ### 0. 铁律（不可协商）
 
-1. **交付格式永远是单个 ISO**：`out/mylinux-1.0-amd64-grub.iso` + sha256。不给多文件、不让用户手动拼装。
+1. **交付格式永远是单个 ISO**：`out/dsh-linux-1.0-amd64-grub.iso` + sha256。不给多文件、不让用户手动拼装。
 2. **所有 console 可见文本必须是 ASCII**。中文只允许出现在 docs/、代码注释、Web 界面、人设文件。
 3. **改完脚本立刻 `bash -n`**；改完 YAML 立刻 `dsh --profile web --dump-config`。没有例外。
 4. **构建完成后，先把 ISO 拉到本机 out/，再开始实装/测试。** 顺序不许颠倒。
@@ -1233,7 +1426,7 @@ cleanup     全部 umount -R /target、swapoff，trap 保证失败也回滚挂�
 | 账号 | demo / demo，免密 sudo |
 | 项目目录 | /home/demo/linux-base（从本机同步，源码约 1MB） |
 | 工作区 | /var/lib/mylinux/build（数据分区 415G 可用） |
-| 产物 | /var/lib/mylinux/build/linux-base/out/mylinux-1.0-amd64-grub.iso |
+| 产物 | /var/lib/mylinux/build/linux-base/out/dsh-linux-1.0-amd64-grub.iso |
 
 #### 2.2 两种构建，别混为一谈
 
@@ -1341,6 +1534,9 @@ sudo apt install -y debootstrap squashfs-tools xorriso grub-pc-bin grub-efi-amd6
 | 41 | （当前未装插件，留作参考）dsh-meme 局域网看图必须设 `allowLanAccess: true`（键名不是 `allowLan`）；新增图库必须显式写进 `enabledPacks`，否则只启用当前图库 | 图片全部 403、模型搜不到图 |
 | 42 | （当前未装插件，留作参考）avatar-plus / persona-kit 的接口只认 loopback，局域网访问 403（persona-kit 还拒 `x-forwarded-for`，反向代理无效） → 跑 `scripts/patch-plugin-lan.py` 放宽到私有网段；插件升级后要重跑 | UI「读取失败」、头像不显示 |
 | 43 | dsh 的 `workspaceRoot = process.cwd()`；`dsh-agent-instructions` 的 project 链根由 cwd 决定（找不到 `.git` 就取 cwd）。**cwd 是 `/` 时会把 `/AGENTS.md` 和 `$DSH_HOME/AGENTS.md` 各注入一份** | 身份卡重复注入，浪费上下文 |
+| 44 | trim 判断厂商目录是否在用**必须递归**（`find "$d" -name "*.ko*"`）；`wireless/` 整棵树**永不删** | 现代内核 .ko 在 `vendor/子目录/` 里，非递归 glob 扫不到 → 判"空"→ 整目录移走。真机事故：iwlwifi 从磁盘消失，当次能用（在内存），**重启后彻底没网**，只能从 ISO 捞回或重装 |
+| 45 | 秘密扫描必须扫**目录名**再扫内容；`.gitignore` 必须有 `.ssh/` `*.key` `*.pem`。提交前用 `git grep -l "PRIVATE KEY" HEAD` 复核 | 首版漏了 `.ssh/`，私钥进了索引，靠 `--amend` 才没推上去 |
+| 46 | 增量重建的 `env.sh` 必须带**全部** `OS_*` 变量（`OS_ID`/`OS_CODENAME`/`OS_PRETTY` 不能漏）；改名/换标签后必须重生成 initrd 与 grub 菜单 | 只带 NAME/VERSION 时，`03-branding` 渲染出的 `os-release` 里 `ID=`、`PRETTY_NAME=` 是空的，而且没人会注意到 |
 
 ---
 
@@ -1378,14 +1574,14 @@ sudo apt install -y debootstrap squashfs-tools xorriso grub-pc-bin grub-efi-amd6
 
 | 项 | 值 |
 |---|---|
-| 产物 | out/mylinux-1.0-amd64-grub.iso（ISO_BOOTLOADER=grub）· **1.13 GiB** · 卷标 `MYLINUX` |
+| 产物 | out/dsh-linux-1.0-amd64-grub.iso（ISO_BOOTLOADER=grub）· **1.13 GiB** · 卷标 `DSHLINUX` |
 | 内核 | 7.3.6，Debian config 基底，4190 模块 |
-| 系统标识 | MyLinux 1.0 (base)，OS_ID=mylinux |
+| 系统标识 | DSH Linux 1.0 (base)，OS_ID=dsh-linux，主机名 dsh-linux |
 | 装机账号 | live 用户 demo/demo 自动登录；root 锁定，用 sudo |
 | AI 控制面 | dsh 0.2.2-rc.5 + Node 24.22.3，**直接绑 LAN:8080（无 nginx）** |
 | dsh 路径 | /opt/dsh、/opt/nodejs、DSH_HOME=/var/lib/dsh/.dsh |
 | 搜索 | 内置 dsh-free-search，provider id ddg，引擎 keenable |
-| 分区 | sda1 EFI(512M) / sda2 BIOS-boot(2M) / sda3 swap(4G) / sda4 base / sda5 data |
+| 分区 | sda1 EFI(512M) `DSH-EFI` / sda2 BIOS-boot(2M) / sda3 swap(4G) `DSH-SWAP` / sda4 base `DSH-BASE` / sda5 data `DSH-DATA` |
 | 钩子链 | 02-packages → 03-branding → 04-users → 05-services → 06-ai-dsh → 07-net → 08-dshproxy → 09-aitools → 10-capability → 11-ascii-lint → 12-menu → 13-vm → 14-tools → 16-initrd → 17-gui → 18-dsh-patch → 19-rollback → 21-trim → 22-freesearch → 23-compaction → 24-scan → 25-vnc → **26-netpersist** → 99-cleanup（24 个） |
 
 ---
@@ -1413,7 +1609,7 @@ sudo apt install -y debootstrap squashfs-tools xorriso grub-pc-bin grub-efi-amd6
 1. **人设语气在真机上多轮观察** —— 现在的配额是「两条里一条喵、动作括号可连续两条」，看会不会过
 2. **真机 UEFI 启动验证** —— 目前只在 QEMU/OVMF 验过
 3. **表现层插件已全部卸载**（avatar-plus / meme / persona-kit / 桌宠），表情包图库已删；人设里的表现层段落同步移除。重装参考 CHANGELOG 2026-12-05 的几条记录
-4. **开源前**：README 完善、`git init`、从零复现验证
+4. **已开源**：`github.com/weimourenvip/dsh-linux`（**public**，MIT，CI 绿）；**待办**：从零复现验证（`build.sh all` 全量）
 
 **不要**在没有实测数据的情况下重构架构。
 
@@ -1530,25 +1726,3 @@ sudo apt install -y debootstrap squashfs-tools xorriso grub-pc-bin grub-efi-amd6
 **只同步「你是谁 / 怎么说话 / 三条硬规矩 / 身份问答口径 / 示例」这几段**，机器相关的不用搬。
 
 ---
-
-## 附录 · 产物与文件清单
-
-| 项 | 值 |
-|---|---|
-| ISO | `out/mylinux-1.0-amd64-grub.iso` |
-| 大小 | 1,208,207,360 字节（1.13 GiB） |
-| sha256 | `a651ec2126c19ac0ebf833ab271e34ad1ec45ac5c211e0f67cf0309259c85e3a` |
-| 卷标 | `MYLINUX` |
-
-仓库规模：**191 个文本文件 / 约 38,000 行**（不含 `out/`、`build-kit/`、快照）。
-
-```
-AGENTS.md        43 条硬约束          README.md        上手 + 故障对照
-config.env       唯一配置入口          build.sh         构建总控
-scripts/         15 个构建脚本         chroot/          24 个定制钩子
-live/            live 引导             installer/       装机脚本
-kernel/          内核配置片段          vm/              36 个运行时脚本 + 人设
-vendor/          内置 dsh 插件         docs/            12 个 md（含本合集）
-prompts/         人设聊天版            build-kit/       重装后恢复构建
-source-snapshot/ 源码快照 + manifest
-```

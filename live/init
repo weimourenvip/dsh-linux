@@ -6,7 +6,7 @@
 #
 #  介质搜索策略（v2，修复"误启动别的系统"）：
 #    第 1 轮：只认【本系统】的精确路径 /live/filesystem.squashfs（或 /filesystem.squashfs）
-#    第 2 轮：按卷标 MYLINUX 找（ISO_LABEL）
+#    第 2 轮：按卷标 DSHLINUX 找（ISO_LABEL）
 #    第 3 轮：显式给了 from= 才用；wildcard / 分区里的 *.iso 兜底仅限 from= 指定时
 #  —— 绝不因为某个分区里躺着别的 ISO（比如 ubuntu-*.iso）就把它当 live 介质
 # ============================================================
@@ -152,13 +152,13 @@ scan_from() {
 i=0; FOUND=0
 while [ $i -lt 20 ]; do
   if scan_strict; then FOUND=1; break; fi
-  if scan_label "${ISO_LABEL:-MYLINUX}"; then FOUND=1; break; fi
+  if scan_label "${ISO_LABEL:-DSHLINUX}"; then FOUND=1; break; fi
   if scan_from; then FOUND=1; break; fi
   i=$((i + 1))
   kmsg "waiting for mylinux medium... ($i/20)"
   $BB sleep 1
 done
-[ "$FOUND" = 1 ] || rescue "no MYLINUX medium found (label or /live/filesystem.squashfs); use from=LABEL=MYLINUX"
+[ "$FOUND" = 1 ] || rescue "no DSHLINUX medium found (label or /live/filesystem.squashfs); use from=LABEL=DSHLINUX"
 
 kmsg "search log:${TRYLOG}"
 kmsg "chosen: dev=$LIVE_DEV squashfs=$SQF mode=$MED_MODE"

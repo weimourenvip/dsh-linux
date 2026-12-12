@@ -21,7 +21,7 @@ KH=${MYLINUX_KH:-/tmp/mylinux_known_hosts}
 KEYTMP=/tmp/.mylinux_ed25519
 UNIT=${MYLINUX_UNIT:-mylinux-iso}
 RLOG=${MYLINUX_RLOG:-/var/lib/mylinux/build-iso.log}
-RISO=/var/lib/mylinux/build/out/mylinux-1.0-amd64-grub.iso
+RISO=/var/lib/mylinux/build/out/dsh-linux-1.0-amd64-grub.iso
 RSQ=/var/lib/mylinux/build/iso/live/filesystem.squashfs
 RPROJ=/home/demo/linux-base
 POLL=${MYLINUX_POLL:-5}
@@ -145,7 +145,7 @@ finalize() {
     [Nn]*) log "  跳过下载"; return 0 ;;
   esac
   mkdir -p "$PROJ/out"
-  local dst="$PROJ/out/mylinux-1.0-amd64-grub.iso"
+  local dst="$PROJ/out/dsh-linux-1.0-amd64-grub.iso"
   local stagef=/tmp/mylinux-iso-download.iso
   log "  下载中（约 2-4 分钟）..."
   rm -f "$stagef"

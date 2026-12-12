@@ -20,7 +20,7 @@
 | 内核 | 自编 **7.3.6**（Debian 官方 config 为基底）→ **4190 个模块**，`INSTALL_MOD_STRIP=1` 去掉 DWARF |
 | 根文件系统 | Debian 12 bookworm，无桌面，约 **4.1 GB** 未压缩 |
 | live 启动 | 自写 `live/init`：**三轮严格介质搜索** → squashfs → overlay(tmpfs) → switch_root |
-| 引导 | GRUB（BIOS + UEFI 双路），卷标 `MYLINUX` |
+| 引导 | GRUB（BIOS + UEFI 双路），卷标 `DSHLINUX` |
 | AI 控制面 | dsh **0.2.2-rc.5** + Node **24.22.3**，**直绑 LAN:8080**（无 nginx） |
 | 人格 | 单一身份「柚子」，三层注入（preset → `$DSH_HOME/AGENTS.md` → 目录级） |
 | 客户机 | QEMU/KVM + OVMF，VNC 默认**无密码**，noVNC 浏览器直看 |
@@ -30,21 +30,21 @@
 
 | 项 | 值 |
 |---|---|
-| 文件 | `out/mylinux-1.0-amd64-grub.iso` |
-| 大小 | **1,208,207,360 字节（1.13 GiB）** |
-| 卷标 | `MYLINUX` |
-| sha256 | `0fab1a94291ebd00cd5dcb4430e6b78c6ae33a6ec5ae75843ab5a67736cdfffa` |
+| 文件 | `out/dsh-linux-1.0-amd64-grub.iso` |
+| 大小 | **1,208,205,312 字节（1.13 GiB）** |
+| 卷标 | `DSHLINUX` |
+| sha256 | `7dee7b9797756ae225e6c36bb279b2f9f5ac17fbee3cbb16bbc9dc4bebbfb99e` |
 
 **唯一交付格式 = 这一个 ISO。** 不给多文件，不让用户手动拼装。
 
 ### 1.3 磁盘布局
 
 ```
-sda1  512M  MYLINUX-EFI    vfat   /boot/efi
+sda1  512M  DSH-EFI    vfat   /boot/efi
 sda2    2M  MYLINUX-BIOS          (BIOS boot)
-sda3    4G  MYLINUX-SWAP    swap
-sda4   30G  MYLINUX-BASE    ext4   /
-sda5  剩余  MYLINUX-DATA    ext4   /var/lib/mylinux   ← 客户机镜像 / 构建区 / 网络配置
+sda3    4G  DSH-SWAP    swap
+sda4   30G  DSH-BASE    ext4   /
+sda5  剩余  DSH-DATA    ext4   /var/lib/mylinux   ← 客户机镜像 / 构建区 / 网络配置
 ```
 
 ---
@@ -103,7 +103,7 @@ VGA 文本模式字库没有中文字形，中文一律显示成方块。
 
 ### 2.11 **重装会清空 sda5**（今天反复踩）
 
-安装器会重建 `MYLINUX-DATA`，里面所有东西全丢：
+安装器会重建 `DSH-DATA`，里面所有东西全丢：
 构建树、源 ISO、客户机镜像、`/home/demo/linux-base`。
 
 **对策**：用 [BUILD-KIT.md](BUILD-KIT.md) 里那套本地备份，重装后 3-4 分钟恢复。
@@ -192,7 +192,7 @@ sudo systemd-run --unit=rb --collect \
 ### 4.1 烧盘（在构建机上，USB 插在 `.100`）
 
 ```bash
-sudo dd if=/var/lib/mylinux/build/out/mylinux-1.0-amd64-grub.iso \
+sudo dd if=/var/lib/mylinux/build/out/dsh-linux-1.0-amd64-grub.iso \
         of=/dev/sdb bs=4M conv=fsync status=progress
 sync
 # 逐字节校验
@@ -239,14 +239,14 @@ curl -s -o /dev/null -w "%{http_code}\n" http://<本机IP>:8080/   # 期望 200
 
 | 项 | 证据 |
 |---|---|
-| ISO 可引导（BIOS） | QEMU 跑到 `MyLinux 1.0 mylinux ttyS0` + `mylinux login:`，0 panic |
+| ISO 可引导（BIOS） | QEMU 跑到 `DSH Linux 1.0 mylinux ttyS0` + `mylinux login:`，0 panic |
 | USB 写入正确 | `dd` 后逐字节 sha256 与 ISO 一致 |
-| 卷标 | `MYLINUX`（改前一直是 `ISOIMAGE`） |
+| 卷标 | `DSHLINUX`（改前一直是 `ISOIMAGE`） |
 | 安装到硬盘 | sda1-5 建好，sda4 `/`、sda5 `/var/lib/mylinux` |
 | dsh 自动启动 | 装机后 `dsh-web` active，`http://<ip>:8080/` 返回 200 |
 | WiFi 持久化 | 重启后自动连回，`autoconnect=yes`，无需重设 |
 | 客户机 VNC | 浏览器 `:6080/vnc.html` 无密码直看 |
-| 不误启别的系统 | 严格介质搜索后只认 `MYLINUX` 卷标 + `/live/filesystem.squashfs` |
+| 不误启别的系统 | 严格介质搜索后只认 `DSHLINUX` 卷标 + `/live/filesystem.squashfs` |
 
 ### 6.2 未验证 / 待验
 

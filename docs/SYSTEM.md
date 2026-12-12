@@ -30,10 +30,10 @@
 
 | 项 | 值 | 来源 |
 |---|---|---|
-| 文件 | `out/mylinux-1.0-amd64-grub.iso` | 构建产物 |
-| 大小 | **1,208,207,360 字节（1.13 GiB）** | 文件系统实测 |
-| 卷标 | `MYLINUX` | ISO9660 主卷描述符 |
-| sha256 | `0fab1a94291ebd00cd5dcb4430e6b78c6ae33a6ec5ae75843ab5a67736cdfffa` | 本地计算 |
+| 文件 | `out/dsh-linux-1.0-amd64-grub.iso` | 构建产物 |
+| 大小 | **1,208,205,312 字节（1.13 GiB）** | 文件系统实测 |
+| 卷标 | `DSHLINUX` | ISO9660 主卷描述符 |
+| sha256 | `7dee7b9797756ae225e6c36bb279b2f9f5ac17fbee3cbb16bbc9dc4bebbfb99e` | 本地计算 |
 | 引导 | BIOS + UEFI（GRUB 2.06，双路） | grub-mkrescue 产物 |
 
 ### ISO 内部结构（实测体积）
@@ -76,7 +76,7 @@
 | 轮次 | 判据 | 说明 |
 |---|---|---|
 | 1 | 精确路径 `/live/filesystem.squashfs` | 扫所有块设备 |
-| 2 | 卷标 `MYLINUX` | 通过 `/dev/disk/by-label` |
+| 2 | 卷标 `DSHLINUX` | 通过 `/dev/disk/by-label` |
 | 3 | 显式 `from=` 参数 | **只有这时**才允许 wildcard `*.squashfs` 和「分区里的 `*.iso`」兜底 |
 
 这是修 bug 修出来的：早期版本第 3 轮无条件兜底，结果在机器内置盘的某个分区上
@@ -92,10 +92,10 @@ PID 1 永不退出，所以不会 kernel panic，最差是停在救援 shell。
 ### 3.3 GRUB 菜单（5 项）
 
 ```
-MyLinux 1.0 - Start (headless base)          # 正常启动
-MyLinux 1.0 - Verbose / diagnostic           # ignore_loglevel
-MyLinux 1.0 - Safe mode (nomodeset)          # 显卡问题兜底
-MyLinux 1.0 - Debug (shell before switch_root)# switch_root 前的 shell
+DSH Linux 1.0 - Start (headless base)          # 正常启动
+DSH Linux 1.0 - Verbose / diagnostic           # ignore_loglevel
+DSH Linux 1.0 - Safe mode (nomodeset)          # 显卡问题兜底
+DSH Linux 1.0 - Debug (shell before switch_root)# switch_root 前的 shell
 Boot from local disk                          # 从硬盘启动
 ```
 
@@ -109,11 +109,11 @@ Boot from local disk                          # 从硬盘启动
 
 | 分区 | 大小 | 标签 | 文件系统 | 挂载 |
 |---|---|---|---|---|
-| sda1 | 512 MB | `MYLINUX-EFI` | vfat | `/boot/efi` |
+| sda1 | 512 MB | `DSH-EFI` | vfat | `/boot/efi` |
 | sda2 | 2 MB | — | 无 | BIOS boot（GRUB 嵌入） |
-| sda3 | 4 GB | `MYLINUX-SWAP` | swap | — |
-| sda4 | 30 GB | `MYLINUX-BASE` | ext4 | `/` |
-| sda5 | 剩余 | `MYLINUX-DATA` | ext4 | `/var/lib/mylinux` |
+| sda3 | 4 GB | `DSH-SWAP` | swap | — |
+| sda4 | 30 GB | `DSH-BASE` | ext4 | `/` |
+| sda5 | 剩余 | `DSH-DATA` | ext4 | `/var/lib/mylinux` |
 
 **数据分区独立的意义**：客户机镜像、构建工作区、网络配置存档都在 sda5。
 设计意图是「换底座不动客户机」，`base-upgrade` / `base-rollback` 只替换 sda4。
@@ -283,7 +283,7 @@ build-kit/
   restore-build.py                      上传源码 + ISO → 装依赖 → 解包 → 增量重建
   pull-iso.py                           拉回产物并打印 sha256
   mylinux-source-YYYYMMDD-HHMM.tar.gz   完整源码（约 690 KB）
-  mylinux-1.0-amd64-grub.iso            当前 ISO（重建的输入）
+  dsh-linux-1.0-amd64-grub.iso            当前 ISO（重建的输入）
   SOURCE-MANIFEST.txt                   254 个文件的 sha256 前 16 位
 ```
 

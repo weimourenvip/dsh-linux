@@ -125,8 +125,8 @@ def main():
 
     rc, o, e = run("sudo mkdir -p /var/lib/mylinux/build/out && sudo chown -R $USER:$USER /var/lib/mylinux/build && echo OK")
     if not a.full:
-        rc, o, e = run("mv /tmp/mylinux-src.iso /var/lib/mylinux/build/out/mylinux-1.0-amd64-grub.iso && "
-                       "stat -c %s /var/lib/mylinux/build/out/mylinux-1.0-amd64-grub.iso")
+        rc, o, e = run("mv /tmp/mylinux-src.iso /var/lib/mylinux/build/out/dsh-linux-1.0-amd64-grub.iso && "
+                       "stat -c %s /var/lib/mylinux/build/out/dsh-linux-1.0-amd64-grub.iso")
         log("      source ISO in place: %s bytes" % o.strip())
 
     log("[5/5] build")
@@ -172,8 +172,8 @@ def main():
         if line.strip():
             log("  " + line.strip())
 
-    rc, o, e = run("sudo sha256sum /var/lib/mylinux/build/out/mylinux-1.0-amd64-grub.iso 2>/dev/null; "
-                   "sudo stat -c %s /var/lib/mylinux/build/out/mylinux-1.0-amd64-grub.iso 2>/dev/null")
+    rc, o, e = run("sudo sha256sum /var/lib/mylinux/build/out/dsh-linux-1.0-amd64-grub.iso 2>/dev/null; "
+                   "sudo stat -c %s /var/lib/mylinux/build/out/dsh-linux-1.0-amd64-grub.iso 2>/dev/null")
     log("")
     log("  ISO sha256/size: " + o.strip().replace(chr(10), "  "))
     log("  pull it with:  python pull-iso.py")

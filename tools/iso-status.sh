@@ -4,7 +4,7 @@
 UNIT=${1:-mylinux-iso}
 LOG=${2:-/var/lib/mylinux/build-iso.log}
 SQ=/var/lib/mylinux/build/iso/live/filesystem.squashfs
-ISO=/var/lib/mylinux/build/out/mylinux-1.0-amd64-grub.iso
+ISO=/var/lib/mylinux/build/out/dsh-linux-1.0-amd64-grub.iso
 PROJ=/home/demo/linux-base
 
 act=$(systemctl is-active "$UNIT" 2>/dev/null || true)

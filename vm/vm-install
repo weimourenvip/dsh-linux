@@ -21,9 +21,10 @@ if [ "$MEDIA_KIND" = 2 ]; then
   lsblk -dn -o NAME,SIZE,MODEL | sed "s/^/    \/dev\//"
   printf "  device (e.g. /dev/sdb): "; read -r DEV
   [ -b "$DEV" ] || { echo "  not a block device"; exit 1; }
-  # 底座保护：绝不把带 MYLINUX 标记的整盘交给客户机
-  if sgdisk -p "$DEV" 2>/dev/null | grep -qi "MYLINUX"; then
-    echo "  REFUSED: $DEV carries the MyLinux base (GPT label MYLINUX-*)."
+  # 底座保护：绝不把带底座标记的整盘交给客户机
+  #   同时匹配新旧标签：DSH-* 是现在的，MYLINUX-* 是 1.0 之前的老安装
+  if sgdisk -p "$DEV" 2>/dev/null | grep -qiE "MYLINUX|DSH-"; then
+    echo "  REFUSED: $DEV carries the base system (GPT label DSH-* / MYLINUX-*)."
     echo "          Installing here would overwrite the base system."
     exit 1
   fi

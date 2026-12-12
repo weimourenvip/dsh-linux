@@ -6,8 +6,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 HOST = os.environ.get("MYLINUX_HOST", "192.168.0.100")
 USER = os.environ.get("MYLINUX_USER", "demo")
 PASS = os.environ.get("MYLINUX_PASS", "demo")
-REMOTE = "/var/lib/mylinux/build/out/mylinux-1.0-amd64-grub.iso"
-LOCAL = os.path.join(HERE, "mylinux-1.0-amd64-grub.iso")
+REMOTE = "/var/lib/mylinux/build/out/dsh-linux-1.0-amd64-grub.iso"
+LOCAL = os.path.join(HERE, "dsh-linux-1.0-amd64-grub.iso")
 
 try:
     import paramiko

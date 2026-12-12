@@ -1,5 +1,96 @@
 # 变更记录
 
+### 改名：myLinux → DSH Linux（仓库 dsh-linux + 磁盘标签）2026-12-12 21:10
+
+用户要求把名字统一成 `dsh-linux`，包括 ISO 里的磁盘分区名。
+
+## 仓库
+
+`weimourenvip/mylinux-base` → **`weimourenvip/dsh-linux`**（旧地址 301 重定向）。
+
+## 磁盘层面（全部换掉）
+
+| 对象 | 旧 | 新 | 约束 |
+|---|---|---|---|
+| ISO 卷标 | `MYLINUX` | `DSHLINUX` | ISO9660 只建议 A-Z0-9_，不用连字符 |
+| ISO 文件名 | `mylinux-1.0-amd64-grub.iso` | `dsh-linux-1.0-amd64-grub.iso` | 由 OS_ID 生成 |
+| sda1 | `MYLINUX-EFI` (11) | `DSH-EFI` | **vfat 硬限 11**，原值是卡着上限的 |
+| sda3 | `MYLINUX-SWAP` | `DSH-SWAP` | |
+| sda4 | `MYLINUX-BASE` | `DSH-BASE` | |
+| sda5 | `MYLINUX-DATA` | `DSH-DATA` | |
+| GRUB 菜单 | `MyLinux 1.0` | `DSH Linux 1.0` | 由 OS_NAME 生成 |
+| OS_ID / 主机名 | `mylinux` | `dsh-linux` | |
+
+## 特意保留 `mylinux` 的地方
+
+| 保留 | 原因 |
+|---|---|
+| `/var/lib/mylinux`（数据分区挂载点） | 改了会让已装机器找不到客户机镜像与构建区 |
+| `mylinux-menu` / `-selftest` / `-trim` 等 36 个命令名 | 互相引用，且 `dsh-web-run` 按名字 `pgrep` 判断菜单是否在跑 |
+| `/etc/mylinux`、systemd unit 名 | 同上 |
+
+`vm-install` 的底座保护改成同时匹配 `DSH-` 与 `MYLINUX-`，
+否则改名后保护失效，可能把底座盘当 U 盘交给客户机。
+
+## 修掉的两个隐藏 bug
+
+**① 增量重建的 `env.sh` 少传一半 OS_* 变量**
+
+`scripts/rebuild-from-iso.sh` 写 `/root/hooks/env.sh` 时只传了 `OS_NAME`/`OS_VERSION`，
+没传 `OS_ID`/`OS_CODENAME`/`OS_PRETTY` → `03-branding` 渲染出的 `os-release` 里：
+
+```
+PRETTY_NAME=""      VERSION="1.0 ()"      ID=      ← 全空
+```
+
+这个 bug 一直存在，只是没人看 `os-release` 所以没发现。已补齐全部变量。
+
+**② `config.env` 无条件覆盖 `ROOTFS`/`ISODIR`**
+
+```bash
+ROOTFS=$WORKDIR/rootfs        # 覆盖调用方传进来的值
+```
+
+导致 `40-initramfs.sh` 找不到 `$WORKDIR/rebuild/rootfs/bin/busybox`（第一次重建时 initrd 重生成失败）。
+改成 `${ROOTFS:-$WORKDIR/rootfs}`，允许调用方覆盖。
+
+## 重建流程补强
+
+`rebuild-from-iso.sh` 新增「4.5/6 regenerate initrd + grub menu」：
+
+1. 调 `scripts/40-initramfs.sh` 重生成 initrd —— 否则 initrd 里的 `/init` 还拿旧卷标找介质
+2. 用 `live/grub.cfg` 重生成 `boot/grub/grub.cfg` —— 否则菜单还写着旧名、`from=LABEL=` 还是旧标签
+3. 刷新 `$ISODIR/installer` —— 否则 ISO 里的安装器还用旧分区标签建分区
+
+`03-branding.sh` 接管 `/etc/hostname` 与 `/etc/hosts`（原来只有全量构建的 bootstrap 会写）。
+
+## 新 ISO
+
+```
+文件    dsh-linux-1.0-amd64-grub.iso
+大小    1,208,205,312 字节（1.13 GiB）
+sha256  7dee7b9797756ae225e6c36bb279b2f9f5ac17fbee3cbb16bbc9dc4bebbfb99e
+卷标    DSHLINUX
+```
+
+镜像内核验（逐项实测）：
+
+```
+grub.cfg  from=LABEL=DSHLINUX   4 条 / 旧 MYLINUX 0 条
+菜单      DSH Linux 1.0 - Start (headless base) ...
+initrd    /init 里 DSHLINUX 3 处 / MYLINUX 0 处
+installer DSH-EFI / DSH-SWAP / DSH-BASE / DSH-DATA
+os-release PRETTY_NAME="DSH Linux 1.0 (base)"  ID=dsh-linux  VERSION_CODENAME=base
+hostname  dsh-linux        /etc/hosts 127.0.1.1 dsh-linux
+QEMU      菜单显示 DSH Linux 1.0 → 引导到 login，0 panic
+```
+
+## 已知遗留
+
+- UEFI 的 `efi.img` 里嵌的 grub.cfg 还是旧的（增量重建不重生成 EFI 独立镜像）。
+  影响：UEFI 下菜单名仍显示旧名，`from=LABEL=` 对不上 → 自动回落到第 1 轮「按路径找」照样能启动。
+  要彻底一致需要重跑 `50-iso.sh` 的 EFI 段或全量构建。
+
 ### 笔记本当服务器：合盖不挂起（2026-12-12 20:26）
 
 需求：设备合盖后不能挂起、不能关机（要长期当底座跑）。

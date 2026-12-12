@@ -7,7 +7,7 @@
 
 ## 0. 铁律（不可协商）
 
-1. **交付格式永远是单个 ISO**：`out/mylinux-1.0-amd64-grub.iso` + sha256。不给多文件、不让用户手动拼装。
+1. **交付格式永远是单个 ISO**：`out/dsh-linux-1.0-amd64-grub.iso` + sha256。不给多文件、不让用户手动拼装。
 2. **所有 console 可见文本必须是 ASCII**。中文只允许出现在 docs/、代码注释、Web 界面、人设文件。
 3. **改完脚本立刻 `bash -n`**；改完 YAML 立刻 `dsh --profile web --dump-config`。没有例外。
 4. **构建完成后，先把 ISO 拉到本机 out/，再开始实装/测试。** 顺序不许颠倒。
@@ -61,7 +61,7 @@
 | 账号 | demo / demo，免密 sudo |
 | 项目目录 | /home/demo/linux-base（从本机同步，源码约 1MB） |
 | 工作区 | /var/lib/mylinux/build（数据分区 415G 可用） |
-| 产物 | /var/lib/mylinux/build/linux-base/out/mylinux-1.0-amd64-grub.iso |
+| 产物 | /var/lib/mylinux/build/linux-base/out/dsh-linux-1.0-amd64-grub.iso |
 
 ### 2.2 两种构建，别混为一谈
 
@@ -171,6 +171,7 @@ sudo apt install -y debootstrap squashfs-tools xorriso grub-pc-bin grub-efi-amd6
 | 43 | dsh 的 `workspaceRoot = process.cwd()`；`dsh-agent-instructions` 的 project 链根由 cwd 决定（找不到 `.git` 就取 cwd）。**cwd 是 `/` 时会把 `/AGENTS.md` 和 `$DSH_HOME/AGENTS.md` 各注入一份** | 身份卡重复注入，浪费上下文 |
 | 44 | trim 判断厂商目录是否在用**必须递归**（`find "$d" -name "*.ko*"`）；`wireless/` 整棵树**永不删** | 现代内核 .ko 在 `vendor/子目录/` 里，非递归 glob 扫不到 → 判"空"→ 整目录移走。真机事故：iwlwifi 从磁盘消失，当次能用（在内存），**重启后彻底没网**，只能从 ISO 捞回或重装 |
 | 45 | 秘密扫描必须扫**目录名**再扫内容；`.gitignore` 必须有 `.ssh/` `*.key` `*.pem`。提交前用 `git grep -l "PRIVATE KEY" HEAD` 复核 | 首版漏了 `.ssh/`，私钥进了索引，靠 `--amend` 才没推上去 |
+| 46 | 增量重建的 `env.sh` 必须带**全部** `OS_*` 变量（`OS_ID`/`OS_CODENAME`/`OS_PRETTY` 不能漏）；改名/换标签后必须重生成 initrd 与 grub 菜单 | 只带 NAME/VERSION 时，`03-branding` 渲染出的 `os-release` 里 `ID=`、`PRETTY_NAME=` 是空的，而且没人会注意到 |
 
 ---
 
@@ -208,14 +209,14 @@ sudo apt install -y debootstrap squashfs-tools xorriso grub-pc-bin grub-efi-amd6
 
 | 项 | 值 |
 |---|---|
-| 产物 | out/mylinux-1.0-amd64-grub.iso（ISO_BOOTLOADER=grub）· **1.13 GiB** · 卷标 `MYLINUX` |
+| 产物 | out/dsh-linux-1.0-amd64-grub.iso（ISO_BOOTLOADER=grub）· **1.13 GiB** · 卷标 `DSHLINUX` |
 | 内核 | 7.3.6，Debian config 基底，4190 模块 |
-| 系统标识 | MyLinux 1.0 (base)，OS_ID=mylinux |
+| 系统标识 | DSH Linux 1.0 (base)，OS_ID=dsh-linux，主机名 dsh-linux |
 | 装机账号 | live 用户 demo/demo 自动登录；root 锁定，用 sudo |
 | AI 控制面 | dsh 0.2.2-rc.5 + Node 24.22.3，**直接绑 LAN:8080（无 nginx）** |
 | dsh 路径 | /opt/dsh、/opt/nodejs、DSH_HOME=/var/lib/dsh/.dsh |
 | 搜索 | 内置 dsh-free-search，provider id ddg，引擎 keenable |
-| 分区 | sda1 EFI(512M) / sda2 BIOS-boot(2M) / sda3 swap(4G) / sda4 base / sda5 data |
+| 分区 | sda1 EFI(512M) `DSH-EFI` / sda2 BIOS-boot(2M) / sda3 swap(4G) `DSH-SWAP` / sda4 base `DSH-BASE` / sda5 data `DSH-DATA` |
 | 钩子链 | 02-packages → 03-branding → 04-users → 05-services → 06-ai-dsh → 07-net → 08-dshproxy → 09-aitools → 10-capability → 11-ascii-lint → 12-menu → 13-vm → 14-tools → 16-initrd → 17-gui → 18-dsh-patch → 19-rollback → 21-trim → 22-freesearch → 23-compaction → 24-scan → 25-vnc → **26-netpersist** → 99-cleanup（24 个） |
 
 ---
@@ -243,6 +244,6 @@ sudo apt install -y debootstrap squashfs-tools xorriso grub-pc-bin grub-efi-amd6
 1. **人设语气在真机上多轮观察** —— 现在的配额是「两条里一条喵、动作括号可连续两条」，看会不会过
 2. **真机 UEFI 启动验证** —— 目前只在 QEMU/OVMF 验过
 3. **表现层插件已全部卸载**（avatar-plus / meme / persona-kit / 桌宠），表情包图库已删；人设里的表现层段落同步移除。重装参考 CHANGELOG 2026-12-05 的几条记录
-4. **已开源**：`github.com/weimourenvip/mylinux-base`（**public**，MIT，CI 绿）；**待办**：从零复现验证（`build.sh all` 全量）
+4. **已开源**：`github.com/weimourenvip/dsh-linux`（**public**，MIT，CI 绿）；**待办**：从零复现验证（`build.sh all` 全量）
 
 **不要**在没有实测数据的情况下重构架构。

@@ -5,7 +5,7 @@
 #   mylinux-net-persist restore   开机前把数据分区里的连接灌回 NM
 #
 # 为什么需要：live 的 / 是 overlay(tmpfs)，重启全丢。
-# 只有挂到 MYLINUX-DATA 上的东西才留得下。
+# 只有挂到 DSH-DATA 上的东西才留得下。
 set -uo pipefail
 
 STORE=/var/lib/mylinux/network
@@ -16,7 +16,7 @@ mount_data() {
   if mountpoint -q /var/lib/mylinux 2>/dev/null; then return 0; fi
   if [ -n "$(ls -A /var/lib/mylinux 2>/dev/null)" ]; then return 0; fi   # 已装系统：就是 / 上的目录
   local dev
-  dev=$(blkid -L MYLINUX-DATA 2>/dev/null || true)
+  dev=$(blkid -L DSH-DATA 2>/dev/null || true)
   [ -n "$dev" ] || return 1
   mkdir -p /var/lib/mylinux
   mount -o rw "$dev" /var/lib/mylinux 2>/dev/null || return 1

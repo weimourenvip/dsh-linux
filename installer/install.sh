@@ -255,13 +255,13 @@ if [ -b "${TARGET_DISK}${ESP_PART}" ]; then P() { echo "${TARGET_DISK}$1"; }; el
 
 # ---------- 4. filesystems ----------
 say "Creating filesystems"
-mkfs.vfat -F32 -n MYLINUX-EFI "$(P $ESP_PART)" >/dev/null
+mkfs.vfat -F32 -n DSH-EFI "$(P $ESP_PART)" >/dev/null
 info "EFI  $(P $ESP_PART) vfat"
-[ "$SWAP_MB" -gt 0 ] && { mkswap -L MYLINUX-SWAP "$(P $SWAP_PART)" >/dev/null; info "SWAP $(P $SWAP_PART)"; }
-mkfs.ext4 -F -L MYLINUX-BASE -m 1 "$(P $BASE_PART)" >/dev/null
+[ "$SWAP_MB" -gt 0 ] && { mkswap -L DSH-SWAP "$(P $SWAP_PART)" >/dev/null; info "SWAP $(P $SWAP_PART)"; }
+mkfs.ext4 -F -L DSH-BASE -m 1 "$(P $BASE_PART)" >/dev/null
 info "BASE $(P $BASE_PART) ext4"
 if [ "$DATA_MB" != "-1" ] && [ "${KEEP_DATA:-0}" != "1" ]; then
-  mkfs.ext4 -F -L MYLINUX-DATA -m 1 "$(P $DATA_PART)" >/dev/null; info "DATA $(P $DATA_PART) ext4"
+  mkfs.ext4 -F -L DSH-DATA -m 1 "$(P $DATA_PART)" >/dev/null; info "DATA $(P $DATA_PART) ext4"
 elif [ "${KEEP_DATA:-0}" = "1" ]; then
   info "DATA $(P $DATA_PART) kept as-is (guest images preserved)"
 fi
@@ -303,8 +303,8 @@ mkdir -p "$ROOTMNT/etc/mylinux"
 echo "normal" > "$ROOTMNT/etc/mylinux/mode"
 cat > "$ROOTMNT/etc/mylinux/upgrade.conf" <<'UC'
 # 底座升级通道（升级只重写 BASE 分区，DATA 分区不动）
-BASE_LABEL=MYLINUX-BASE
-DATA_LABEL=MYLINUX-DATA
+BASE_LABEL=DSH-BASE
+DATA_LABEL=DSH-DATA
 UPGRADE_DIR=/var/lib/mylinux/upgrade
 UC
 cat > "$ROOTMNT/etc/mylinux/install.json" <<JSON

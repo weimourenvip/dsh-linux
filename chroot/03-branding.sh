@@ -40,6 +40,17 @@ chmod 644 /usr/lib/os-release
 ln -sf ../usr/lib/os-release /etc/os-release
 echo "    /etc/os-release -> $(readlink /etc/os-release)"
 
+echo "--- 主机名（增量重建也要跟着 OS_ID 走）"
+if [ -n "${OS_ID:-}" ]; then
+  printf "%s\n" "$OS_ID" > /etc/hostname
+  if grep -q "^127.0.1.1" /etc/hosts 2>/dev/null; then
+    sed -i "s/^127.0.1.1.*/127.0.1.1\t$OS_ID/" /etc/hosts
+  else
+    echo "127.0.1.1\t$OS_ID" >> /etc/hosts
+  fi
+  echo "    hostname -> $(cat /etc/hostname)"
+fi
+
 echo "--- lsb-release"
 cat > /etc/lsb-release <<EOF
 DISTRIB_ID=$OS_NAME

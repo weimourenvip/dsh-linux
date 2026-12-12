@@ -6,9 +6,9 @@ set -u
 MODE="${1:-}"
 M=/mnt/boot-repair
 
-echo "=== 查找已安装的底座（LABEL=MYLINUX-BASE）==="
-BASE=$(blkid -L MYLINUX-BASE 2>/dev/null)
-ESP=$(blkid -L MYLINUX-EFI 2>/dev/null)
+echo "=== 查找已安装的底座（LABEL=DSH-BASE）==="
+BASE=$(blkid -L DSH-BASE 2>/dev/null)
+ESP=$(blkid -L DSH-EFI 2>/dev/null)
 [ -n "$BASE" ] || { echo "找不到 MYLINUX-BASE 分区"; exit 1; }
 echo "  base: $BASE"
 echo "  esp : ${ESP:-无}"

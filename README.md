@@ -10,8 +10,8 @@
 
 | | |
 |---|---|
-| ISO | `mylinux-1.0-amd64-grub.iso` · **1.13 GiB** · 卷标 `MYLINUX` |
-| sha256 | `0fab1a94291ebd00cd5dcb4430e6b78c6ae33a6ec5ae75843ab5a67736cdfffa` |
+| ISO | `dsh-linux-1.0-amd64-grub.iso` · **1.13 GiB** · 卷标 `DSHLINUX` |
+| sha256 | `7dee7b9797756ae225e6c36bb279b2f9f5ac17fbee3cbb16bbc9dc4bebbfb99e` |
 | 内核 | 7.3.6，Debian 官方 config 为基底，`INSTALL_MOD_STRIP=1` |
 | AI 控制面 | DeepSeek Harness 0.2.2-rc.5 + Node 24.22.3，直绑 LAN:8080 |
 
@@ -72,8 +72,8 @@ cd mylinux-base
 sudo -E bash -c 'export WORKDIR=/var/lib/mylinux/build; bash build.sh all'
 
 # 产物
-ls -lh /var/lib/mylinux/build/out/mylinux-1.0-amd64-grub.iso
-sha256sum /var/lib/mylinux/build/out/mylinux-1.0-amd64-grub.iso
+ls -lh /var/lib/mylinux/build/out/dsh-linux-1.0-amd64-grub.iso
+sha256sum /var/lib/mylinux/build/out/dsh-linux-1.0-amd64-grub.iso
 ```
 
 > 只想改脚本或人设？用增量重建，见 [§5.2](#52-日常增量重建)。
@@ -164,7 +164,7 @@ AI 的 API Key 不在镜像里，首次需要在界面里 `Settings → Models` 
 cd /home/demo/linux-base
 export WORKDIR=/var/lib/mylinux/build     # 必须显式传，sudo 下 HOME=/root
 
-# 源 ISO 放在 $WORKDIR/out/mylinux-1.0-amd64-grub.iso
+# 源 ISO 放在 $WORKDIR/out/dsh-linux-1.0-amd64-grub.iso
 sudo -E bash scripts/rebuild-from-iso.sh
 ```
 
@@ -195,17 +195,17 @@ bash build.sh check | bootstrap | kernel | customize | squashfs | initramfs | is
 ```bash
 # QEMU 引导（BIOS）
 sudo timeout 120 qemu-system-x86_64 -m 2048 -smp 2 -nographic \
-  -cdrom out/mylinux-1.0-amd64-grub.iso -boot d -no-reboot
+  -cdrom out/dsh-linux-1.0-amd64-grub.iso -boot d -no-reboot
 
 # UEFI
 sudo timeout 120 qemu-system-x86_64 -m 2048 -smp 2 -nographic \
   -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE.fd \
   -drive if=pflash,format=raw,file=/tmp/vars.fd \
-  -cdrom out/mylinux-1.0-amd64-grub.iso -boot d
+  -cdrom out/dsh-linux-1.0-amd64-grub.iso -boot d
 
 # 写 U 盘（先确认 TRAN=usb / RM=1 / 不是系统盘）
-sudo dd if=out/mylinux-1.0-amd64-grub.iso of=/dev/sdb bs=4M conv=fsync status=progress
-sync && N=$(stat -c %s out/mylinux-1.0-amd64-grub.iso) && head -c $N /dev/sdb | sha256sum
+sudo dd if=out/dsh-linux-1.0-amd64-grub.iso of=/dev/sdb bs=4M conv=fsync status=progress
+sync && N=$(stat -c %s out/dsh-linux-1.0-amd64-grub.iso) && head -c $N /dev/sdb | sha256sum
 ```
 
 ### 5.5 装到硬盘
@@ -255,7 +255,7 @@ mount 伪文件系统 → modprobe(USB/存储/exfat/nls) → 三轮严格搜介�
 | 轮次 | 条件 | 说明 |
 |---|---|---|
 | 1 | 精确路径 `/live/filesystem.squashfs` | 只看这一个路径，扫所有块设备 |
-| 2 | 卷标 `MYLINUX` | 通过 `/dev/disk/by-label` |
+| 2 | 卷标 `DSHLINUX` | 通过 `/dev/disk/by-label` |
 | 3 | 显式 `from=` | **只有这时**才允许 wildcard `*.squashfs` 和"分区里的 `*.iso`"兜底 |
 
 **为什么必须这么严**：老版本第 3 轮是无条件兜底，结果在内置盘 `sda6` 上发现一个 `ubuntu-*.iso`，
@@ -365,7 +365,7 @@ cleanup     全部 umount -R /target、swapoff，trap 保证失败也回滚挂�
 | 安装器 rsync 报 `Device or resource busy` | 目标盘有分区还挂着；`umount -R /target` 后重来 |
 | `in_chroot` 里 apt 连不上网 | `chroot_mount` 会拷宿主 `resolv.conf`；WSL 里 DNS 被改过就手写 `nameserver 8.8.8.8` |
 | squashfs 比预期大很多 | `chroot/99-cleanup.sh` 没跑成功（`20-customize.sh` 会把它记成失败并中止）；或 `mksquashfs` 漏了 `-b 1M`（大 70 MB） |
-| **U 盘启动进了 Ubuntu**（不是我们的系统） | 老版 init 会扫到盘上任意 `*.iso` 并 loop 挂载。现已改为严格三轮搜索（只认 `MYLINUX` 卷标 + `/live/filesystem.squashfs`）；若仍复现，屏上会打印 `search log` 与 `chosen:` |
+| **U 盘启动进了 Ubuntu**（不是我们的系统） | 老版 init 会扫到盘上任意 `*.iso` 并 loop 挂载。现已改为严格三轮搜索（只认 `DSHLINUX` 卷标 + `/live/filesystem.squashfs`）；若仍复现，屏上会打印 `search log` 与 `chosen:` |
 | **菜单被日志盖住 / 看着像乱码** | 有服务在往 `/dev/console` 写。所有服务改 `StandardOutput=journal`；`dsh-web-run` 已加 `pgrep mylinux-menu` 判断 |
 | **dsh 装了但不启动** | `profiles/web/package.json` 的 `dsh.profile.bundles` 缺 `@deepseek-ai/dsh-base` / `dsh-web-app`。`journalctl -u dsh-web` 会显示一堆 `pending (waiting for services: ...)` |
 | **WiFi 重启要重设** | `.nmconnection` 里 `autoconnect=false`，或 live 环境没持久化。已加 `mylinux-net-persist` + dispatcher 自动存档 |
@@ -448,6 +448,32 @@ bash scripts/lint.sh
 
 - 桌宠 / 头像 / 表情包等表现层插件：装过又全撤了（体积、权限、维护成本都不划算）
 - nginx 反向代理层：直连更稳定
+
+---
+
+## 命名说明
+
+这个项目的名字有过一次变更，现在统一为 **DSH Linux**（仓库 `dsh-linux`）：
+
+| 对象 | 现在 |
+|---|---|
+| 项目 / 系统显示名 | DSH Linux |
+| 仓库 | [`weimourenvip/dsh-linux`](https://github.com/weimourenvip/dsh-linux) |
+| ISO 文件 | `dsh-linux-1.0-amd64-grub.iso` |
+| ISO 卷标 | `DSHLINUX` |
+| 分区标签 | `DSH-EFI` / `DSH-SWAP` / `DSH-BASE` / `DSH-DATA` |
+| 主机名 / os-release ID | `dsh-linux` |
+
+**仍然保留 `mylinux` 的地方**（有意为之，改它们会破坏兼容性）：
+
+| 保留项 | 原因 |
+|---|---|
+| `/var/lib/mylinux`（数据分区挂载点） | 改了会让已装机器找不到客户机镜像和构建区 |
+| `mylinux-menu` `mylinux-selftest` `mylinux-trim` 等命令名 | 36 个脚本互相引用，且 dsh 的服务里按名字 `pgrep` 判断菜单是否在跑 |
+| `/etc/mylinux`、systemd unit 名 | 同上 |
+
+1.0 之前的旧分区标签是 `MYLINUX-*`，`vm-install` 的底座保护会同时匹配新旧两种，
+以免把底座盘误交给客户机。
 
 ---
 
