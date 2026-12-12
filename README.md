@@ -11,7 +11,7 @@
 | | |
 |---|---|
 | ISO | `dsh-linux-1.0-amd64-grub.iso` · **1.13 GiB** · 卷标 `DSHLINUX` |
-| sha256 | `7dee7b9797756ae225e6c36bb279b2f9f5ac17fbee3cbb16bbc9dc4bebbfb99e` |
+| sha256 | `32779b24762ff8d8f5f07fff68307bd2309be924bcafdfd266f931f41946bc8d` |
 | 内核 | 7.3.6，Debian 官方 config 为基底，`INSTALL_MOD_STRIP=1` |
 | AI 控制面 | DeepSeek Harness 0.2.2-rc.5 + Node 24.22.3，直绑 LAN:8080 |
 

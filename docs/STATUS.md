@@ -33,7 +33,7 @@
 | 文件 | `out/dsh-linux-1.0-amd64-grub.iso` |
 | 大小 | **1,208,205,312 字节（1.13 GiB）** |
 | 卷标 | `DSHLINUX` |
-| sha256 | `7dee7b9797756ae225e6c36bb279b2f9f5ac17fbee3cbb16bbc9dc4bebbfb99e` |
+| sha256 | `32779b24762ff8d8f5f07fff68307bd2309be924bcafdfd266f931f41946bc8d` |
 
 **唯一交付格式 = 这一个 ISO。** 不给多文件，不让用户手动拼装。
 
