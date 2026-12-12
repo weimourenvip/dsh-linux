@@ -1,18 +1,18 @@
 # MyLinux base system - source manifest
-# generated 2026-12-12T11:50:46.496Z
+# generated 2026-12-12T12:26:25.905Z
 # files: 260
 
 ab38f6b768bb454c       253  .gitattributes
 2ff953b48a8fe748       562  .github/workflows/lint.yml
-f0bdb1c56f9b3d70      1169  .gitignore
-efc2b7431b7d7903     15232  AGENTS.md
+df637363dd03861b      1264  .gitignore
+53caedd22e146981     15220  AGENTS.md
 ed12c5d9988e8e00        29  brand/issue
 7de7b469321a0ece       270  brand/os-release
 52829fc173ba7346      2902  build.sh
 0fd50852d6bf758b      2827  chroot/02-packages.sh
 df1a2bec3aded02a      2127  chroot/03-branding.sh
 ca355f3729289a22      1558  chroot/04-users.sh
-48f1aac0d661a7fd      1381  chroot/05-services.sh
+470286b041b5b75e      2037  chroot/05-services.sh
 5d792379542e6e4e      8378  chroot/06-ai-dsh.sh
 bf8a9f2abbbb2c93      3698  chroot/07-net.sh
 4c4a260d6e2ae295      1376  chroot/08-dshproxy.sh
@@ -38,13 +38,13 @@ ea288dbd4095558a      2477  config.env
 b2123d436f30dcc3      3359  docs/AUDIT.md
 c357f9ae9cc87e1b     11728  docs/BACKLOG.md
 5d87ceef91ac3a5e      4044  docs/BUILD-KIT.md
-cc576875b4bc53dd    104326  docs/CHANGELOG.md
+7d23ca6f1dce6c6d    107477  docs/CHANGELOG.md
 e0d09d84cb09a1c6      4753  docs/COMPAT.md
 3bb9e873bb935756      2934  docs/OVERNIGHT.md
 542586e2ef5b00b2      3474  docs/PERMISSION-MAPPING.md
 0b0716a5c7e12751      4103  docs/PERMISSIONS.md
 569acf11764a7796      5894  docs/RELEASE-COMPAT.md
-d54b4e49fc0e07aa     10352  docs/STATUS.md
+4208d7c4ee00af4c     10440  docs/STATUS.md
 32a6277c79860b89     20697  docs/SYSTEM.md
 3100c522c055e86e       736  installer/40_mylinux_rollback
 395e9459ca0b6bb4       535  installer/install.conf.example
@@ -79,7 +79,7 @@ d7e79c9c29c663af      2144  scripts/lib/common.sh
 876df07a12bbacb7      4017  scripts/patch-plugin-lan.py
 a2fbd57d9c2e0aac      6632  scripts/probe-hardware.sh
 16039266f90ee75b      3272  scripts/rebuild-from-iso.sh
-43f3c78df83ae2c8     14703  SOURCE-MANIFEST.txt
+3af7940ea609517b     14802  SOURCE-MANIFEST.txt
 95261099fc6b5fe4      5189  test/make-usb.sh
 85338fad2711a497      1898  test/qemu-test.sh
 8a736ecdde8806a1      1078  test/write-usb.sh

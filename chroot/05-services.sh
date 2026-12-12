@@ -37,4 +37,22 @@ GRUB_CMDLINE_LINUX_DEFAULT="quiet intel_iommu=on iommu=pt amd_iommu=on"
 GRUB_TIMEOUT=15
 EOF
 
+
+echo "--- 无头底座：合盖不挂起（笔记本当服务器）"
+install -d -m 755 /etc/systemd/logind.conf.d
+cat > /etc/systemd/logind.conf.d/10-headless-nolid.conf <<'EOF'
+# 合盖什么都不做：这台机器可能以合盖状态当服务器跑
+[Login]
+HandleLidSwitch=ignore
+HandleLidSwitchExternalPower=ignore
+HandleLidSwitchDocked=ignore
+IdleAction=ignore
+EOF
+echo "    已写 /etc/systemd/logind.conf.d/10-headless-nolid.conf"
+
+# 第二道保险：屏蔽睡眠目标，任何路径都挂不起来
+for t in sleep.target suspend.target hibernate.target hybrid-sleep.target; do
+  systemctl mask "$t" >/dev/null 2>&1 && echo "    masked $t"
+done
+
 echo "--- 钩子 05 完成"

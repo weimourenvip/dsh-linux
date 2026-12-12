@@ -1,5 +1,67 @@
 # 变更记录
 
+### 笔记本当服务器：合盖不挂起（2026-12-12 20:26）
+
+需求：设备合盖后不能挂起、不能关机（要长期当底座跑）。
+
+系统默认是 `HandleLidSwitch=suspend`，合盖就休眠 —— 对无头底座是致命的（SSH 断、客户机停）。
+
+## 两道保险
+
+**① logind drop-in**（`/etc/systemd/logind.conf.d/10-headless-nolid.conf`，不动主配置，便于升级）
+
+```ini
+[Login]
+HandleLidSwitch=ignore
+HandleLidSwitchExternalPower=ignore
+HandleLidSwitchDocked=ignore
+IdleAction=ignore
+```
+
+**② 屏蔽睡眠目标**（防住任何路径的挂起：`systemctl suspend`、程序调用、D-Bus）
+
+```bash
+systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target
+```
+
+## 验证（运行期直读，不是看文件）
+
+```
+busctl get-property org.freedesktop.login1 /org/freedesktop/login1 \
+  org.freedesktop.login1.Manager HandleLidSwitch
+  → s "ignore"
+
+HandleLidSwitch                ignore
+HandleLidSwitchExternalPower   ignore
+HandleLidSwitchDocked          ignore
+IdleAction                     ignore
+
+sleep/suspend/hibernate/hybrid-sleep  target  →  masked
+```
+
+反证（尝试真的挂起，被拒绝）：
+
+```
+$ sudo systemctl suspend
+Call to Suspend failed: Access denied
+
+journalctl 里同时记到：
+  The system will suspend now!
+  Unit suspend.target is masked, refusing operation.
+```
+
+机器没挂，`uptime` 连续（2h23m）。
+
+## 固化进镜像
+
+`chroot/05-services.sh` 末尾加了同样的 drop-in + mask，重装/重打 ISO 后自带。
+（这两块只影响新镜像；当前这台机器已经热改完毕，不用重装）
+
+## 没动的东西
+
+- `HandlePowerKey` 保持默认 `poweroff`：**按电源键仍然会关机**。这是有意的——合盖是被动事件，按键是主动意图
+- 屏幕背光不会自动关（logind 不做任何动作），合盖待机功耗会略高
+
 ### 给远程设备配 SSH 密钥（2026-12-12 19:58）
 
 用户要让别的设备登录底座做事，生成一对专用密钥并部署。
