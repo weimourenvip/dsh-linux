@@ -13,7 +13,15 @@ for i in $(seq 1 30); do
   [ -n "$IP" ] && break
   sleep 2
 done
-[ -z "$IP" ] && { echo "no LAN IP, cannot bind" > /dev/console; exit 1; }
+# 报错也别无条件写 /dev/console：mylinux-menu 常驻 tty1，写了会盖住菜单（规则 34）
+[ -z "$IP" ] && {
+  if pgrep -f "/usr/local/bin/mylinux-menu" >/dev/null 2>&1; then
+    echo "dsh-web: no LAN IP, cannot bind" >&2
+  else
+    echo "dsh-web: no LAN IP, cannot bind" > /dev/console 2>/dev/null
+  fi
+  exit 1;
+}
 echo "$IP" > "$RUN/ip"
 
 # 控制台横幅：只在没有 mylinux-menu 占着 tty1 时才打。

@@ -1,0 +1,28 @@
+name: lint
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: lint (syntax + secrets + repo rules)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 准备工具
+        run: |
+          # bash: 系统自带；python3: 用来 py_compile；node: 用来检查 .mjs
+          node --version || true
+          python3 --version
+          bash --version | head -n1
+
+      - name: 跑仓库检查
+        run: bash scripts/lint.sh

@@ -29,6 +29,10 @@ test/out/
 *.pem
 installer/install.conf
 
+# ── 误装进来的运行时（Windows python 安装管理器会把 Python 装到 cwd）──
+/Python/
+/pymanager/
+
 # ── 编辑器 / 系统 ─────────────────────────────────────────
 .vscode/
 .idea/
